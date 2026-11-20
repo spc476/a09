@@ -51,7 +51,7 @@ next16b		rts
 		rts
 		nop			; W0022
 		puls	pc		; W0024
-		pulu	pc		; W0024
+		pulu	pc		; no warning
 
 		lda	<$8000		; W0025
 		ldb	<$80
