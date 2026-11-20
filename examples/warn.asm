@@ -27,6 +27,7 @@ another_long_label_that_is_good
 .but_this_makes_it_too_long_to_use	; W0001
 		decb
 		bne	.but_this_makes_it_too_long_to_use ; W0001
+		lbeq	next16b		; W0009
 
 		bra	next8		; W0012
 next8		lbra	next16		; W0012
@@ -48,10 +49,11 @@ next16b		rts
 		pulu	a,b
 		rts			; no warning
 
-		rts
+		rts			; W0022
+		nop			; W0022
+		pulu	pc		; no warning
 		nop			; W0022
 		puls	pc		; W0024
-		pulu	pc		; no warning
 
 		lda	<$8000		; W0025
 		ldb	<$80
