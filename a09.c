@@ -873,7 +873,7 @@ static bool nowarnlist(struct a09 *a09,char const *warnings)
 
 /**************************************************************************/
 
-static bool notest(struct a09 *a09,char const *list)
+static bool notest(struct a09 *a09,char const *list,char opt)
 {
   assert(a09  != NULL);
   
@@ -892,11 +892,11 @@ static bool notest(struct a09 *a09,char const *list)
     v     = strtoul(p,(char **)&p,0);
     if ((errno != 0) || (v > (sizeof(a09->notest) * (size_t)CHAR_BIT) - 1))
     {
-      fprintf(stderr,OPT "x: invalid test number\n");
+      fprintf(stderr,OPT "%c: invalid test number\n",opt);
       return false;
     }
     res = div((int)v - 1,CHAR_BIT);
-    a09->notest[res.quot] |= 1 << res.rem;
+    a09->notest[res.quot] ^= 1 << res.rem;
     
     if (*p == '\0')
       break;
@@ -914,20 +914,20 @@ static bool notest(struct a09 *a09,char const *list)
       v2    = strtoul(p,(char **)&p,0);
       if ((errno != 0) || (v2 > 1023uL))
       {
-        fprintf(stderr,OPT "x: invalid test number\n");
+        fprintf(stderr,OPT "%c: invalid test number\n",opt);
         return false;
       }
       
       if (v2 <= v)
       {
-        fprintf(stderr,OPT "x: not a valid range\n");
+        fprintf(stderr,OPT "%c: not a valid range\n",opt);
         return false;
       }
       
       for ( v = v + 1 ; v <= v2 ; v++)
       {
         res = div((int)v - 1,CHAR_BIT);
-        a09->notest[res.quot] |= 1 << res.rem;
+        a09->notest[res.quot] ^= 1 << res.rem;
       }
       
       if (*p == '\0')
@@ -939,13 +939,13 @@ static bool notest(struct a09 *a09,char const *list)
       }
       else
       {
-        fprintf(stderr,OPT "x: invalid test number\n");
+        fprintf(stderr,OPT "%c: invalid test number\n",opt);
         return false;
       }
     }
     else
     {
-      fprintf(stderr,OPT "x: invalid specification '%s'\n",list);
+      fprintf(stderr,OPT "%c: invalid specification '%s'\n",opt,list);
       return false;
     }
   }
@@ -981,9 +981,11 @@ static int usage(char const *prog)
            OC "t\t\trun tests\n"
            OC "w\t\tfail assembler if warnings\n"
            OC "x numlist\tskip running given tests\n"
+           OC "y numlist\tonly run given tests\n"
            "\n"
            "\tIf no input file given, code read from stdin\n"
            "\tIf no output file given, code written to stdout\n"
+           "\tOptions " OPT "x and " OPT "y are mutually exclusive---use separately\n"
            "\n"
            "\tformat: bin rsdos srec basic dragon\n"
            "\tnumlist: N1,N2,N3-N4\n"
@@ -1196,10 +1198,16 @@ static int parse_command(int argc,char *argv[],struct a09 *a09)
            break;
            
       case 'x':
-           if (!notest(a09,arg_arg(&arg)))
+           if (!notest(a09,arg_arg(&arg),c))
              return -1;
            break;
            
+     case 'y':
+          memset(a09->notest,UCHAR_MAX,sizeof(a09->notest));
+          if (!notest(a09,arg_arg(&arg),c))
+            return -1;
+          break;
+          
       default:
            if (!a09->format.cmdline(&a09->format,a09,&arg,c))
            {

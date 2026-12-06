@@ -1014,6 +1014,12 @@ dash '-' is replaced by a slash '/'):
 
 			-x 4,6-10,12
 
+	-y testnums
+
+		Run the tests given and exclude all others.  The argument
+		uses the same rules as -x.  Option -x and -y are mutually
+		exclusive and both should not be used.
+
   Individual backends can have their own command line options that are
 activated after the '-f' option.  They are:
 
