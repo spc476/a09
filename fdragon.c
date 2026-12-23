@@ -62,6 +62,24 @@ char const format_dragon_usage[] = "";
 
 /**************************************************************************/
 
+static bool fdragon_pass_start(struct format *fmt,struct a09 *a09,int pass)
+{
+  assert(fmt != NULL);
+  assert(fmt->data != NULL);
+  assert(fmt->backend == BACKEND_DRAGON);
+  assert(a09          != NULL);
+  assert((pass == 1) || (pass == 2));
+  
+  set_msfp(fmt,a09,pass);
+  
+  if (pass == 2)
+     if (fseek(a09->out,9,SEEK_SET) == -1)
+       return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
+  return true;
+}
+
+/**************************************************************************/
+
 static bool fdragon_pass_end(struct format *fmt,struct a09 *a09,int pass)
 {
   assert(fmt          != NULL);
@@ -220,7 +238,7 @@ bool format_dragon_init(struct a09 *a09)
   {
     .backend    = BACKEND_DRAGON,
     .cmdline    = fdefault_cmdline,
-    .pass_start = set_msfp,
+    .pass_start = fdragon_pass_start,
     .pass_end   = fdragon_pass_end,
     .write      = fdragon_write,
     .opt        = fdefault__opt,
