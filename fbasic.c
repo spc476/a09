@@ -68,6 +68,7 @@ options         starting line #
 
 struct format_basic
 {
+  size_t   totalbytes;
   int      idx;
   uint16_t cline;
   uint16_t dline;
@@ -96,11 +97,16 @@ char const format_basic_usage[] =
         
 /**************************************************************************/
 
-static void write_byte(FILE *out,struct format_basic *basic,unsigned char byte)
+static bool write_byte(struct a09 *a09,FILE *out,struct format_basic *basic,unsigned char byte)
 {
+  assert(a09   != NULL);
   assert(out   != NULL);
   assert(basic != NULL);
   
+  basic->totalbytes++;
+  if (basic->totalbytes > 65536uL)
+    return message(a09,MSG_ERROR,"E0055: object size too large");
+    
   int len = snprintf(&basic->buffer[basic->idx],sizeof(basic->buffer) - basic->idx,"%u,",byte);
   if ((unsigned)len > sizeof(basic->buffer) - basic->idx)
   {
@@ -116,6 +122,7 @@ static void write_byte(FILE *out,struct format_basic *basic,unsigned char byte)
   }
   
   basic->idx += len;
+  return true;
 }
 
 /**************************************************************************/
@@ -216,7 +223,8 @@ static bool fbasic_write(struct format *fmt,struct opcdata *opd,void const *buff
   unsigned char const *buf   = buffer;
   
   for (size_t i = 0 ; i < len ; i++)
-    write_byte(opd->a09->out,basic,buf[i]);
+    if (!write_byte(opd->a09,opd->a09->out,basic,buf[i]))
+      return false;
     
   return true;
 }
@@ -316,7 +324,8 @@ static bool fbasic_align(struct format *fmt,struct opcdata *opd)
     struct format_basic *basic = fmt->data;
     
     for (size_t i = 0 ; i < opd->datasz ; i++)
-      write_byte(opd->a09->out,basic,0);
+      if (!write_byte(opd->a09,opd->a09->out,basic,0))
+        return false;
   }
   return true;
 }
@@ -437,7 +446,8 @@ static bool fbasic_rmb(struct format *fmt,struct opcdata *opd)
     struct format_basic *basic = fmt->data;
     
     for (size_t i = 0 ; i < opd->value.value ; i++)
-      write_byte(opd->a09->out,basic,0);
+      if (!write_byte(opd->a09,opd->a09->out,basic,0))
+        return false;
   }
   return true;
 }
@@ -476,19 +486,20 @@ bool format_basic_init(struct a09 *a09)
   struct format_basic *basic = malloc(sizeof(struct format_basic));
   if (basic != NULL)
   {
-    basic->idx       = 0;
-    basic->cline     = 64000u; /* no defined line number */
-    basic->dline     = 10;
-    basic->incr      = 10;
-    basic->strspace  = 200;
-    basic->staddr    = 0;
-    basic->usr       = 0;
-    basic->org       = false;
-    basic->init      = false;
-    basic->exec      = false;
-    basic->buffer[0] = '\0';
-    a09->format      = callbacks;
-    a09->format.data = basic;
+    basic->totalbytes = 0;
+    basic->idx        = 0;
+    basic->cline      = 64000u; /* no defined line number */
+    basic->dline      = 10;
+    basic->incr       = 10;
+    basic->strspace   = 200;
+    basic->staddr     = 0;
+    basic->usr        = 0;
+    basic->org        = false;
+    basic->init       = false;
+    basic->exec       = false;
+    basic->buffer[0]  = '\0';
+    a09->format       = callbacks;
+    a09->format.data  = basic;
     memset(basic->defusr,0,sizeof(basic->defusr));
     
     symbol_find(a09,&(label){ .text = "__BIN__"    , .len =  7 })->value = 0;
