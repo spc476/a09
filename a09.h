@@ -149,25 +149,25 @@ struct arg;
 struct format
 {
   enum backend backend;
-  bool (*cmdline)   (struct format *,struct a09 *,struct arg *,char);
-  bool (*pass_start)(struct format *,struct a09 *,int);
-  bool (*pass_end)  (struct format *,struct a09 *,int);
-  bool (*write)     (struct format *,struct opcdata *,void const *,size_t,bool);
-  bool (*opt)       (struct format *,struct opcdata *,label *);
-  bool (*dp)        (struct format *,struct opcdata *);
-  bool (*code)      (struct format *,struct opcdata *);
-  bool (*align)     (struct format *,struct opcdata *);
-  bool (*end)       (struct format *,struct opcdata *);
-  bool (*org)       (struct format *,struct opcdata *);
-  bool (*rmb)       (struct format *,struct opcdata *);
-  bool (*setdp)     (struct format *,struct opcdata *);
-  bool (*test)      (struct format *,struct opcdata *);
-  bool (*tron)      (struct format *,struct opcdata *);
-  bool (*troff)     (struct format *,struct opcdata *);
-  bool (*Assert)    (struct format *,struct opcdata *);
-  bool (*endtst)    (struct format *,struct opcdata *);
-  bool (*Float)     (struct format *,struct opcdata *);
-  bool (*fini)      (struct format *,struct a09 *);
+  bool (*cmdline)   (struct a09 *,struct arg *,char);
+  bool (*pass_start)(struct a09 *,int);
+  bool (*pass_end)  (struct a09 *,int);
+  bool (*write)     (struct a09 *,struct opcdata *,void const *,size_t,bool);
+  bool (*opt)       (struct a09 *,struct opcdata *,label *);
+  bool (*dp)        (struct a09 *,struct opcdata *);
+  bool (*code)      (struct a09 *,struct opcdata *);
+  bool (*align)     (struct a09 *,struct opcdata *);
+  bool (*end)       (struct a09 *,struct opcdata *);
+  bool (*org)       (struct a09 *,struct opcdata *);
+  bool (*rmb)       (struct a09 *,struct opcdata *);
+  bool (*setdp)     (struct a09 *,struct opcdata *);
+  bool (*test)      (struct a09 *,struct opcdata *);
+  bool (*tron)      (struct a09 *,struct opcdata *);
+  bool (*troff)     (struct a09 *,struct opcdata *);
+  bool (*Assert)    (struct a09 *,struct opcdata *);
+  bool (*endtst)    (struct a09 *,struct opcdata *);
+  bool (*Float)     (struct a09 *,struct opcdata *);
+  bool (*fini)      (struct a09 *);
   void  *data;
 };
 
@@ -191,7 +191,6 @@ struct a09
   size_t            total_cycles;
   tree__s          *symtab;
   struct symbol    *lastsym;
-  unsigned char     nowarn[10000 / CHAR_BIT];
   label             label;
   unsigned int      seed;
   int               list_pad;
@@ -214,6 +213,7 @@ struct a09
   bool              fail_warn;
   bool              warning;
   bool              exaddr;
+  unsigned char     nowarn[32 / CHAR_BIT];
   unsigned char     notest[1024 / CHAR_BIT];
 };
 
@@ -249,7 +249,6 @@ struct fvalue
 
 struct opcdata
 {
-  struct a09          *a09;
   struct opcode const *op;
   struct buffer       *buffer;
   label                label;
@@ -272,7 +271,7 @@ struct opcode
 {
   char            name[8];
   char            flag[8];
-  bool          (*func)(struct opcdata *);
+  bool          (*func)(struct a09 *a09,struct opcdata *);
   unsigned char   cycles; /* imm---dir +2, idx +2, ext +3 */
   unsigned char   opcode;
   unsigned char   page;
@@ -324,7 +323,20 @@ extern bool                  arg_unsigned_int   (unsigned int      *,struct arg 
 extern bool                  arg_size_t         (size_t            *,struct arg *,unsigned long int,unsigned long int);
 extern bool                  arg_uint16_t       (uint16_t          *,struct arg *,unsigned long int,unsigned long int);
 extern bool                  arg_uint8_t        (uint8_t           *,struct arg *,unsigned long int,unsigned long int);
-extern bool                  labeled            (struct opcdata *);
+
+extern bool                  read_label         (struct buffer *,label *,char);
+extern bool                  parse_label        (label *,struct buffer *,struct a09 *,int);
+extern void                  upper_label        (label *);
+extern bool                  parse_op           (struct buffer *,struct opcode const **);
+extern char                  skip_space         (struct buffer *);
+extern struct optable const *get_op             (struct buffer *);
+extern bool                  expr               (struct value  *,struct a09 *,struct buffer *,int);
+extern bool                  rexpr              (struct fvalue *,struct a09 *,struct buffer *,int,bool);
+extern int                   symstrcmp          (void const *restrict,void const *restrict);
+extern struct symbol        *symbol_add         (struct a09 *,label const *,uint16_t);
+extern void                  symbol_freetable   (tree__s *);
+
+extern bool                  labeled            (struct a09 *a09,struct opcdata *);
 extern bool                  enable_warning     (struct a09 *,char const *);
 extern bool                  disable_warning    (struct a09 *,char const *);
 extern bool                  message            (struct a09 *,char const *restrict,char const *restrict,...) __attribute__((format(printf,3,4)));
@@ -333,42 +345,31 @@ extern bool                  read_line          (struct a09 *,FILE *,struct buff
 extern unsigned char         value_lsb          (struct a09 *,uint16_t,int);
 extern bool                  collect_esc_string (struct a09 *,struct buffer *restrict,struct buffer *restrict,char);
 extern bool                  parse_string       (struct a09 *,struct buffer *restrict,struct buffer *restrict);
-extern bool                  read_label         (struct buffer *,label *,char);
-extern bool                  parse_label        (label *,struct buffer *,struct a09 *,int);
-extern void                  upper_label        (label *);
-extern bool                  parse_op           (struct buffer *,struct opcode const **);
-extern char                  skip_space         (struct buffer *);
 extern bool                  print_list         (struct a09 *,struct opcdata *,bool);
 extern bool                  assemble_pass      (struct a09 *,int);
 extern bool                  s2num              (struct a09 *,uint16_t *,struct buffer *,uint16_t);
-extern struct optable const *get_op             (struct buffer *);
-extern bool                  expr               (struct value  *,struct a09 *,struct buffer *,int);
-extern bool                  rexpr              (struct fvalue *,struct a09 *,struct buffer *,int,bool);
-extern int                   symstrcmp          (void const *restrict,void const *restrict);
-extern struct symbol        *symbol_add         (struct a09 *,label const *,uint16_t);
-extern void                  symbol_freetable   (tree__s *);
 extern bool                  format_bin_init    (struct a09 *);
 extern bool                  format_rsdos_init  (struct a09 *);
 extern bool                  format_srec_init   (struct a09 *);
 extern bool                  format_basic_init  (struct a09 *);
 extern bool                  format_dragon_init (struct a09 *);
-extern bool                  fdefault           (struct format *,struct opcdata *);
-extern bool                  fdefault_cmdline   (struct format *,struct a09 *,struct arg *,char);
-extern bool                  fdefault_pass      (struct format *,struct a09 *,int);
-extern bool                  fdefault_write     (struct format *,struct opcdata *,void const *,size_t,bool);
-extern bool                  fdefault__opt      (struct format *,struct opcdata *,label *);
-extern bool                  fdefault__test     (struct format *,struct opcdata *);
-extern bool                  fdefault_fini      (struct format *,struct a09 *);
-extern bool                  freal__ieee        (struct format *,struct opcdata *);
-extern bool                  freal__msfp        (struct format *,struct opcdata *);
-extern bool                  freal__lbfp        (struct format *,struct opcdata *);
-extern bool                  set_ieee           (struct format *,struct a09 *,int);
-extern bool                  set_msfp           (struct format *,struct a09 *,int);
-extern bool                  set_lbfp           (struct format *,struct a09 *,int);
+extern bool                  fdefault           (struct a09 *,struct opcdata *);
+extern bool                  fdefault_cmdline   (struct a09 *,struct arg *,char);
+extern bool                  fdefault_pass      (struct a09 *,int);
+extern bool                  fdefault_write     (struct a09 *,struct opcdata *,void const *,size_t,bool);
+extern bool                  fdefault__opt      (struct a09 *,struct opcdata *,label *);
+extern bool                  fdefault__test     (struct a09 *,struct opcdata *);
+extern bool                  fdefault_fini      (struct a09 *);
+extern bool                  freal__ieee        (struct a09 *,struct opcdata *);
+extern bool                  freal__msfp        (struct a09 *,struct opcdata *);
+extern bool                  freal__lbfp        (struct a09 *,struct opcdata *);
+extern bool                  set_ieee           (struct a09 *,int);
+extern bool                  set_msfp           (struct a09 *,int);
+extern bool                  set_lbfp           (struct a09 *,int);
 extern bool                  test_init          (struct a09 *);
 extern bool                  test_pass_start    (struct a09 *,int);
 extern bool                  test_pass_end      (struct a09 *,int);
-extern bool                  test__opt          (struct opcdata *);
+extern bool                  test__opt          (struct a09 *,struct opcdata *);
 extern bool                  test_run           (struct a09 *);
 extern bool                  test_fini          (struct a09 *);
 

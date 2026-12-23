@@ -48,17 +48,17 @@ char const MSG_ERROR[]   = "error";
 
 /**************************************************************************/
 
-bool labeled(struct opcdata *opd)
+bool labeled(struct a09 *a09,struct opcdata *opd)
 {
   assert(opd       != NULL);
   assert(opd->pass == 2);
-  assert(opd->a09  != NULL);
+  assert(a09       != NULL);
   
-  if (opd->a09->lastsym == NULL)
+  if (a09->lastsym == NULL)
     return false;
-  if (opd->a09->lastsym->type != SYM_ADDRESS)
+  if (a09->lastsym->type != SYM_ADDRESS)
     return false;
-  if (opd->a09->lastsym->value == opd->a09->pc)
+  if (a09->lastsym->value == a09->pc)
     return true;
   return false;
 }
@@ -645,7 +645,6 @@ static bool parse_line(struct a09 *a09,struct buffer *buffer,int pass)
   bool           rc;
   struct opcdata opd =
   {
-    .a09      = a09,
     .op       = NULL,
     .buffer   = buffer,
     .label    = { .len = 0 },
@@ -720,11 +719,11 @@ static bool parse_line(struct a09 *a09,struct buffer *buffer,int pass)
     return message(a09,MSG_ERROR,"E0003: unknown opcode");
     
   opd.cycles  = opd.op->cycles;
-  rc          = opd.op->func(&opd);
+  rc          = opd.op->func(a09,&opd);
   
   if (pass == 2)
   {
-    if (!labeled(&opd) && (opd.op->cycles > 0))
+    if (!labeled(a09,&opd) && (opd.op->cycles > 0))
     {
       if (
               (a09->prevop == 0x16) /* LBRA         */
@@ -772,7 +771,7 @@ static bool parse_line(struct a09 *a09,struct buffer *buffer,int pass)
       a09->pc += opd.sz;
       
     if ((pass == 2) && (opd.sz > 0) && (opd.datasz == 0) && a09->obj)
-      return a09->format.write(&a09->format,&opd,opd.bytes,opd.sz,INSTRUCTION);
+      return a09->format.write(a09,&opd,opd.bytes,opd.sz,INSTRUCTION);
   }
   
   return rc;
@@ -797,7 +796,7 @@ bool assemble_pass(struct a09 *a09,int pass)
     if (!test_pass_start(a09,pass))
       return false;
       
-  if (!a09->format.pass_start(&a09->format,a09,pass))
+  if (!a09->format.pass_start(a09,pass))
     return false;
     
   if ((pass == 2) && (a09->listfile != NULL))
@@ -828,7 +827,7 @@ bool assemble_pass(struct a09 *a09,int pass)
     );
   }
   
-  if (!a09->format.pass_end(&a09->format,a09,pass))
+  if (!a09->format.pass_end(a09,pass))
     return false;
     
   if (a09->runtests)
@@ -1209,7 +1208,7 @@ static int parse_command(int argc,char *argv[],struct a09 *a09)
           break;
           
       default:
-           if (!a09->format.cmdline(&a09->format,a09,&arg,c))
+           if (!a09->format.cmdline(a09,&arg,c))
            {
              fprintf(stderr,"unsupported option '%c'\n",c);
              return -1;
@@ -1320,7 +1319,7 @@ static int cleanup(struct a09 *a09,bool success)
       remove(a09->outfile);
   }
   
-  a09->format.fini(&a09->format,a09);
+  a09->format.fini(a09);
   
   symbol_freetable(a09->symtab);
   for (size_t i = 0 ; i < a09->ndeps ; i++)

@@ -127,16 +127,15 @@ static bool write_byte(struct a09 *a09,FILE *out,struct format_basic *basic,unsi
 
 /**************************************************************************/
 
-static bool fbasic_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,char c)
+static bool fbasic_cmdline(struct a09 *a09,struct arg *arg,char c)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  (void)a09;
-  assert(arg          != NULL);
-  assert(c            != '\0');
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(arg                 != NULL);
+  assert(c                   != '\0');
   
-  struct format_basic *basic = fmt->data;
+  struct format_basic *basic = a09->format.data;
   
   switch(c)
   {
@@ -185,18 +184,17 @@ static bool fbasic_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,ch
 
 /**************************************************************************/
 
-static bool fbasic_pass_start(struct format *fmt,struct a09 *a09,int pass)
+static bool fbasic_pass_start(struct a09 *a09,int pass)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  (void)a09;
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
   assert((pass == 1) || (pass == 2));
   
-  set_msfp(fmt,a09,pass);
+  set_msfp(a09,pass);
   if (pass == 2)
   {
-    struct format_basic *basic = fmt->data;
+    struct format_basic *basic = a09->format.data;
     if (!basic->init)
     {
       basic->idx = snprintf(basic->buffer,sizeof(basic->buffer),"%u DATA",basic->dline);
@@ -209,21 +207,21 @@ static bool fbasic_pass_start(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-static bool fbasic_write(struct format *fmt,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
+static bool fbasic_write(struct a09 *a09,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  assert(opd          != NULL);
-  assert(opd->pass    == 2);
-  assert(buffer       != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(opd                 != NULL);
+  assert(opd->pass           == 2);
+  assert(buffer              != NULL);
   (void)instruction;
   
-  struct format_basic *basic = fmt->data;
+  struct format_basic *basic = a09->format.data;
   unsigned char const *buf   = buffer;
   
   for (size_t i = 0 ; i < len ; i++)
-    if (!write_byte(opd->a09,opd->a09->out,basic,buf[i]))
+    if (!write_byte(a09,a09->out,basic,buf[i]))
       return false;
     
   return true;
@@ -231,16 +229,15 @@ static bool fbasic_write(struct format *fmt,struct opcdata *opd,void const *buff
 
 /**************************************************************************/
 
-static bool fbasic__opt(struct format *fmt,struct opcdata *opd,label *be)
+static bool fbasic__opt(struct a09 *a09,struct opcdata *opd,label *be)
 {
-  assert(fmt       != NULL);
-  assert(fmt->data != NULL);
-  assert(opd       != NULL);
-  assert(opd->a09  != NULL);
-  assert(be        != NULL);
+  assert(a09              != NULL);
+  assert(a09->format.data != NULL);
+  assert(opd              != NULL);
+  assert(be               != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct format_basic *basic = fmt->data;
+  struct format_basic *basic = a09->format.data;
   struct value         val;
   
   if ((be->len != 5) && (memcmp(be->text,"BASIC",5) != 0))
@@ -255,7 +252,7 @@ static bool fbasic__opt(struct format *fmt,struct opcdata *opd,label *be)
     
     if ((tmp.len == 3) && (memcmp(tmp.text,"USR",3) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       basic->usr = val.value;
     }
@@ -263,22 +260,22 @@ static bool fbasic__opt(struct format *fmt,struct opcdata *opd,label *be)
     else if ((tmp.len == 7) && (memcmp(tmp.text,"DEFUSR",6) == 0))
     {
       if (!isdigit(tmp.text[6]))
-        return message(opd->a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+        return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       basic->defusr[(size_t)(tmp.text[6] - '0')] = val.value;
     }
     
     else if ((tmp.len == 8) && (memcmp(tmp.text,"STRSPACE",8) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       basic->strspace = val.value;
     }
     
     else if ((tmp.len == 4) && (memcmp(tmp.text,"LINE",4) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       basic->dline = val.value;
       basic->idx   = snprintf(basic->buffer,sizeof(basic->buffer),"%u DATA",basic->dline);
@@ -286,14 +283,14 @@ static bool fbasic__opt(struct format *fmt,struct opcdata *opd,label *be)
     
     else if ((tmp.len == 4) && (memcmp(tmp.text,"INCR",4) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       basic->incr = val.value;
     }
     
     else if ((tmp.len == 4) && (memcmp(tmp.text,"CODE",4) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       basic->cline = val.value;
     }
@@ -302,7 +299,7 @@ static bool fbasic__opt(struct format *fmt,struct opcdata *opd,label *be)
       basic->exec = true;
       
     else
-      return message(opd->a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+      return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
   }
   
   return true;
@@ -310,21 +307,20 @@ static bool fbasic__opt(struct format *fmt,struct opcdata *opd,label *be)
 
 /**************************************************************************/
 
-static bool fbasic_align(struct format *fmt,struct opcdata *opd)
+static bool fbasic_align(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  assert(opd          != NULL);
-  assert(opd->a09     != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_basic *basic = fmt->data;
+    struct format_basic *basic = a09->format.data;
     
     for (size_t i = 0 ; i < opd->datasz ; i++)
-      if (!write_byte(opd->a09,opd->a09->out,basic,0))
+      if (!write_byte(a09,a09->out,basic,0))
         return false;
   }
   return true;
@@ -332,40 +328,40 @@ static bool fbasic_align(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool fbasic_end(struct format *fmt,struct opcdata *opd)
+static bool fbasic_end(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_basic *basic  = fmt->data;
+    struct format_basic *basic  = a09->format.data;
     bool                 defusr = false;
     
     if (!basic->org)
-      return message(opd->a09,MSG_ERROR,"E0039: missing value for ORG");
+      return message(a09,MSG_ERROR,"E0039: missing value for ORG");
       
-    fwrite(basic->buffer,1,basic->idx - 1,opd->a09->out);
-    fputc('\n',opd->a09->out);
+    fwrite(basic->buffer,1,basic->idx - 1,a09->out);
+    fputc('\n',a09->out);
     
     if (basic->cline == 64000u)
       basic->cline = basic->dline + basic->incr;
       
     fprintf(
-        opd->a09->out,
+        a09->out,
         "%u CLEAR%u,%u:FORA=%uTO%u:READB:POKEA,B:NEXT",
         basic->cline,
         basic->strspace,
         basic->staddr - 1,
         basic->staddr,
-        opd->a09->pc - 1
+        a09->pc - 1
     );
     
     if (basic->usr != 0)
-      fprintf(opd->a09->out,":POKE275,%u:POKE276,%u",basic->usr >> 8,basic->usr & 255);
+      fprintf(a09->out,":POKE275,%u:POKE276,%u",basic->usr >> 8,basic->usr & 255);
       
     basic->idx = 0;
     
@@ -383,19 +379,19 @@ static bool fbasic_end(struct format *fmt,struct opcdata *opd)
     if (defusr)
     {
       if (basic->usr != 0)
-        return message(opd->a09,MSG_ERROR,"E0072: can't use USR and DEFUSRn at the same time");
+        return message(a09,MSG_ERROR,"E0072: can't use USR and DEFUSRn at the same time");
         
-      fwrite(basic->buffer,1,basic->idx,opd->a09->out);
+      fwrite(basic->buffer,1,basic->idx,a09->out);
     }
     
     if (basic->exec)
     {
       if (!opd->value.defined)
-        return message(opd->a09,MSG_ERROR,"E0111: missing label on END directive");
-      fprintf(opd->a09->out,":EXEC%u",opd->value.value);
+        return message(a09,MSG_ERROR,"E0111: missing label on END directive");
+      fprintf(a09->out,":EXEC%u",opd->value.value);
     }
     
-    fputc('\n',opd->a09->out);
+    fputc('\n',a09->out);
   }
   
   return true;
@@ -403,18 +399,18 @@ static bool fbasic_end(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool fbasic_org(struct format *fmt,struct opcdata *opd)
+static bool fbasic_org(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct format_basic *basic = fmt->data;
+  struct format_basic *basic = a09->format.data;
   
   if (basic->org)
-    return message(opd->a09,MSG_ERROR,"E0104: BASIC format does not support multiple ORG directives");
+    return message(a09,MSG_ERROR,"E0104: BASIC format does not support multiple ORG directives");
     
   if (opd->pass == 2)
   {
@@ -423,30 +419,29 @@ static bool fbasic_org(struct format *fmt,struct opcdata *opd)
     basic->org = true;
   }
   
-  opd->a09->pc = opd->value.value;
+  a09->pc = opd->value.value;
   return true;
 }
 
 /**************************************************************************/
 
-static bool fbasic_rmb(struct format *fmt,struct opcdata *opd)
+static bool fbasic_rmb(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_BASIC);
-  assert(opd          != NULL);
-  assert(opd->a09     != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->value.value == 0)
-    return message(opd->a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
+    return message(a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
     
   if (opd->pass == 2)
   {
-    struct format_basic *basic = fmt->data;
+    struct format_basic *basic = a09->format.data;
     
     for (size_t i = 0 ; i < opd->value.value ; i++)
-      if (!write_byte(opd->a09,opd->a09->out,basic,0))
+      if (!write_byte(a09,a09->out,basic,0))
         return false;
   }
   return true;

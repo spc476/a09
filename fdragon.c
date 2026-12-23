@@ -62,15 +62,14 @@ char const format_dragon_usage[] = "";
 
 /**************************************************************************/
 
-static bool fdragon_pass_start(struct format *fmt,struct a09 *a09,int pass)
+static bool fdragon_pass_start(struct a09 *a09,int pass)
 {
-  assert(fmt != NULL);
-  assert(fmt->data != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(a09          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
   assert((pass == 1) || (pass == 2));
   
-  set_msfp(fmt,a09,pass);
+  set_msfp(a09,pass);
   
   if (pass == 2)
      if (fseek(a09->out,9,SEEK_SET) == -1)
@@ -80,17 +79,16 @@ static bool fdragon_pass_start(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-static bool fdragon_pass_end(struct format *fmt,struct a09 *a09,int pass)
+static bool fdragon_pass_end(struct a09 *a09,int pass)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(a09          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
   assert((pass == 1) || (pass == 2));
   
   if (pass == 2)
   {
-    struct format_dragon *dragon = fmt->data;
+    struct format_dragon *dragon = a09->format.data;
     long int              len    = ftell(a09->out);
     unsigned char         hdr[9];
     
@@ -126,37 +124,37 @@ static bool fdragon_pass_end(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-static bool fdragon_align(struct format *fmt,struct opcdata *opd)
+static bool fdragon_align(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
-  (void)fmt;
   
   if (opd->pass == 2)
-    if (fseek(opd->a09->out,opd->datasz,SEEK_CUR) == -1)
-      return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+    if (fseek(a09->out,opd->datasz,SEEK_CUR) == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
       
   return true;
 }
 
 /**************************************************************************/
 
-static bool fdragon_end(struct format *fmt,struct opcdata *opd)
+static bool fdragon_end(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_dragon *dragon = fmt->data;
+    struct format_dragon *dragon = a09->format.data;
     
     if (!opd->value.defined)
-      return message(opd->a09,MSG_ERROR,"E0111: missing label on END directive");
+      return message(a09,MSG_ERROR,"E0111: missing label on END directive");
     dragon->exec = opd->value.value;
   }
   
@@ -165,22 +163,22 @@ static bool fdragon_end(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool fdragon_org(struct format *fmt,struct opcdata *opd)
+static bool fdragon_org(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_dragon *dragon = fmt->data;
+    struct format_dragon *dragon = a09->format.data;
     if (dragon->org)
     {
-      long int delta = opd->value.value - opd->a09->pc;
-      if (fseek(opd->a09->out,delta,SEEK_CUR) == -1)
-        return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+      long int delta = opd->value.value - a09->pc;
+      if (fseek(a09->out,delta,SEEK_CUR) == -1)
+        return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
     }
     else
     {
@@ -189,46 +187,45 @@ static bool fdragon_org(struct format *fmt,struct opcdata *opd)
     }
   }
   
-  opd->a09->pc = opd->value.value;
+  a09->pc = opd->value.value;
   return true;
 }
 
 /**************************************************************************/
 
-static bool fdragon_rmb(struct format *fmt,struct opcdata *opd)
+static bool fdragon_rmb(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
-  (void)fmt;
   
   if (opd->pass == 2)
   {
     if (opd->value.value == 0)
-      return message(opd->a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
-    if (fseek(opd->a09->out,opd->value.value,SEEK_CUR) == -1)
-      return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+      return message(a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
+    if (fseek(a09->out,opd->value.value,SEEK_CUR) == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
   }
   return true;
 }
 
 /**************************************************************************/
 
-static bool fdragon_write(struct format *fmt,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
+static bool fdragon_write(struct a09 *a09,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_DRAGON);
-  assert(opd          != NULL);
-  assert(opd->pass    == 2);
-  assert(buffer       != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_DRAGON);
+  assert(opd                 != NULL);
+  assert(opd->pass           == 2);
+  assert(buffer              != NULL);
   
-  struct format_dragon *format = fmt->data;
+  struct format_dragon *format = a09->format.data;
   if (!format->org)
-    return message(opd->a09,MSG_ERROR,"E0057: ORG directive missing");
-  return fdefault_write(fmt,opd,buffer,len,instruction);
+    return message(a09,MSG_ERROR,"E0057: ORG directive missing");
+  return fdefault_write(a09,opd,buffer,len,instruction);
 }
 
 /**************************************************************************/

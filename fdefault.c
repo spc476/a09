@@ -27,9 +27,8 @@
 
 /**************************************************************************/
 
-bool fdefault_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,char c)
+bool fdefault_cmdline(struct a09 *a09,struct arg *arg,char c)
 {
-  (void)fmt;
   (void)a09;
   (void)arg;
   (void)c;
@@ -38,19 +37,18 @@ bool fdefault_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,char c)
 
 /**************************************************************************/
 
-bool fdefault_pass(struct format *fmt,struct a09 *a09,int pass)
+bool fdefault_pass(struct a09 *a09,int pass)
 {
-  (void)fmt;
-  (void)pass;
   (void)a09;
+  (void)pass;
   return true;
 }
 
 /**************************************************************************/
 
-bool fdefault(struct format *fmt,struct opcdata *opd)
+bool fdefault(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
+  (void)a09;
   (void)opd;
   return true;
 }
@@ -58,34 +56,34 @@ bool fdefault(struct format *fmt,struct opcdata *opd)
 /**************************************************************************/
 
 bool fdefault_write(
-        struct format  *fmt,
+        struct a09     *a09,
         struct opcdata *opd,
         void const     *buffer,
         size_t          len,
         bool            instruction
 )
 {
-  (void)fmt;
+  assert(a09       != NULL);
   assert(opd       != NULL);
   assert(opd->pass == 2);
   assert(buffer    != NULL);
   (void)instruction;
   
-  if (fwrite(buffer,1,len,opd->a09->out) != len)
+  if (fwrite(buffer,1,len,a09->out) != len)
   {
-    if (ferror(opd->a09->out))
-      return message(opd->a09,MSG_ERROR,"E0040: failed writing object file");
+    if (ferror(a09->out))
+      return message(a09,MSG_ERROR,"E0040: failed writing object file");
     else
-      return message(opd->a09,MSG_ERROR,"E0041: truncated output to object file");
+      return message(a09,MSG_ERROR,"E0041: truncated output to object file");
   }
   return true;
 }
 
 /**************************************************************************/
 
-bool fdefault__opt(struct format *fmt,struct opcdata *opd,label *tmp)
+bool fdefault__opt(struct a09 *a09,struct opcdata *opd,label *tmp)
 {
-  (void)fmt;
+  (void)a09;
   (void)opd;
   (void)tmp;
   return true;
@@ -93,56 +91,54 @@ bool fdefault__opt(struct format *fmt,struct opcdata *opd,label *tmp)
 
 /**************************************************************************/
 
-bool fdefault__test(struct format *fmt,struct opcdata *opd)
+bool fdefault__test(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  print_list(opd->a09,opd,false);
+  print_list(a09,opd,false);
   
-  while(!feof(opd->a09->in))
+  while(!feof(a09->in))
   {
     struct opcode const *op;
     label                label;
     char                 c;
     
-    if (!read_line(opd->a09,opd->a09->in,&opd->a09->inbuf))
+    if (!read_line(a09,a09->in,&a09->inbuf))
       return false;
       
-    opd->a09->lnum++;
-    print_list(opd->a09,opd,false);
+    a09->lnum++;
+    print_list(a09,opd,false);
     
-    parse_label(&label,&opd->a09->inbuf,opd->a09,opd->pass);
-    c = skip_space(&opd->a09->inbuf);
+    parse_label(&label,&a09->inbuf,a09,opd->pass);
+    c = skip_space(&a09->inbuf);
     if (isEOL(c))
       continue;
       
-    opd->a09->inbuf.ridx--;
-    if (!parse_op(&opd->a09->inbuf,&op))
-      return message(opd->a09,MSG_ERROR,"E0003: unknown opcode");
+    a09->inbuf.ridx--;
+    if (!parse_op(&a09->inbuf,&op))
+      return message(a09,MSG_ERROR,"E0003: unknown opcode");
     if (memcmp(op->name,".ENDTST",8) == 0)
       return true;
   }
-  return message(opd->a09,MSG_ERROR,"E0010: unexpected end of input");
+  return message(a09,MSG_ERROR,"E0010: unexpected end of input");
 }
 
 /**************************************************************************/
 
-bool fdefault_fini(struct format *fmt,struct a09 *a09)
+bool fdefault_fini(struct a09 *a09)
 {
-  assert(fmt != NULL);
-  (void)a09;
+  assert(a09 != NULL);
   
   /*-----------------------------------------------------------------------
   ; The bin backend uses fmt->data as a flag, NOT a pointer, so we have to
   ; special case this here.  Sigh.
   ;------------------------------------------------------------------------*/
   
-  if (fmt->data != NULL)
-    if (fmt->data != fmt)
-      free(fmt->data);
+  if (a09->format.data != NULL)
+    if (a09->format.data != &a09->format)
+      free(a09->format.data);
   return true;
 }
 

@@ -57,11 +57,10 @@
 
 /**************************************************************************/
 
-bool freal__ieee(struct format *fmt,struct opcdata *opd)
+bool freal__ieee(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
+  assert(a09         != NULL);
   assert(opd         != NULL);
-  assert(opd->a09    != NULL);
   assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -76,7 +75,7 @@ bool freal__ieee(struct format *fmt,struct opcdata *opd)
     
     if (opd->op->opcode == 0)
     {
-      if (!rexpr(&fv,opd->a09,opd->buffer,opd->pass,false))
+      if (!rexpr(&fv,a09,opd->buffer,opd->pass,false))
         return false;
       opd->datasz += sizeof(float);
       if (opd->pass == 2)
@@ -91,14 +90,14 @@ bool freal__ieee(struct format *fmt,struct opcdata *opd)
         buf[3] = (x      ) & 255;
         for (size_t i = 0 ; (opd->sz < sizeof(opd->bytes)) && (i < sizeof(buf)) ; i++ , opd->sz++)
           opd->bytes[opd->sz] = buf[i];
-        if (opd->a09->obj)
-          if (!opd->a09->format.write(&opd->a09->format,opd,buf,sizeof(buf),DATA))
+        if (a09->obj)
+          if (!a09->format.write(a09,opd,buf,sizeof(buf),DATA))
             return false;
       }
     }
     else
     {
-      if (!rexpr(&fv,opd->a09,opd->buffer,opd->pass,true))
+      if (!rexpr(&fv,a09,opd->buffer,opd->pass,true))
         return false;
       opd->datasz += sizeof(double);
       if (opd->pass == 2)
@@ -117,8 +116,8 @@ bool freal__ieee(struct format *fmt,struct opcdata *opd)
         buf[7] = (x      ) & 255;
         for (size_t i = 0 ; (opd->sz < sizeof(opd->bytes)) && (i < sizeof(buf)) ; i++ , opd->sz++)
           opd->bytes[opd->sz] = buf[i];
-        if (opd->a09->obj)
-          if (!opd->a09->format.write(&opd->a09->format,opd,buf,sizeof(buf),DATA))
+        if (a09->obj)
+          if (!a09->format.write(a09,opd,buf,sizeof(buf),DATA))
             return false;
       }
     }
@@ -128,17 +127,16 @@ bool freal__ieee(struct format *fmt,struct opcdata *opd)
     if (isEOL(c))
       return true;
     if (c != ',')
-      return message(opd->a09,MSG_ERROR,"E0034: missing comma");
+      return message(a09,MSG_ERROR,"E0034: missing comma");
   }
 }
 
 /**************************************************************************/
 
-static bool freal_40b(struct format *fmt,struct opcdata *opd,int bias)
+static bool freal_40b(struct a09 *a09,struct opcdata *opd,int bias)
 {
-  (void)fmt;
+  assert(a09          != NULL);
   assert(opd          != NULL);
-  assert(opd->a09     != NULL);
   assert(opd->buffer  != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   assert((bias == 128) || (bias == 129));
@@ -152,14 +150,14 @@ static bool freal_40b(struct format *fmt,struct opcdata *opd,int bias)
     skip_space(opd->buffer);
     opd->buffer->ridx--;
     
-    if (!rexpr(&fv,opd->a09,opd->buffer,opd->pass,true))
+    if (!rexpr(&fv,a09,opd->buffer,opd->pass,true))
       return false;
     opd->datasz += 5;
     
     if (opd->pass == 2)
     {
       if (!isnormal(fv.value.d) && (fv.value.d != 0.0))
-        return message(opd->a09,MSG_ERROR,"E0090: floating point exceeds range of Color Computer");
+        return message(a09,MSG_ERROR,"E0090: floating point exceeds range of Color Computer");
         
       char     decbfloat[6];
       uint64_t x;
@@ -174,7 +172,7 @@ static bool freal_40b(struct format *fmt,struct opcdata *opd,int bias)
       if (exp > 0)
         exp = exp - 1023 + bias; /* unbias from IEEE-754 to DECB float */
       if (exp > 255)
-        return message(opd->a09,MSG_ERROR,"E0090: floating point exceeds range of Color Computer");
+        return message(a09,MSG_ERROR,"E0090: floating point exceeds range of Color Computer");
         
       decbfloat[0] = exp;
       decbfloat[1] = (frac >> 45) & 255;
@@ -183,14 +181,14 @@ static bool freal_40b(struct format *fmt,struct opcdata *opd,int bias)
       decbfloat[4] = (frac >> 21) & 255;
       
       if (opd->op->opcode == 1)
-        message(opd->a09,MSG_WARNING,"W0019: double floats not supported, using single float");
+        message(a09,MSG_WARNING,"W0019: double floats not supported, using single float");
         
       decbfloat[1] |= sign ? 0x80 : 0x00;
       
       for (size_t i = 0 ; (opd->sz < sizeof(opd->bytes)) && (i < 5) ; i++,opd->sz++)
         opd->bytes[opd->sz] = decbfloat[i];
-      if (opd->a09->obj)
-        if (!opd->a09->format.write(&opd->a09->format,opd,decbfloat,5,DATA))
+      if (a09->obj)
+        if (!a09->format.write(a09,opd,decbfloat,5,DATA))
           return false;
     }
     
@@ -199,45 +197,42 @@ static bool freal_40b(struct format *fmt,struct opcdata *opd,int bias)
     if (isEOL(c))
       return true;
     if (c != ',')
-      return message(opd->a09,MSG_ERROR,"E0034: missing comma");
+      return message(a09,MSG_ERROR,"E0034: missing comma");
   }
 }
 
 /**************************************************************************/
 
-bool freal__msfp(struct format *fmt,struct opcdata *opd)
+bool freal__msfp(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
+  assert(a09          != NULL);
   assert(opd          != NULL);
-  assert(opd->a09     != NULL);
   assert(opd->buffer  != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return freal_40b(fmt,opd,129);
+  return freal_40b(a09,opd,129);
 }
 
 /**************************************************************************/
 
-bool freal__lbfp(struct format *fmt,struct opcdata *opd)
+bool freal__lbfp(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
+  assert(a09          != NULL);
   assert(opd          != NULL);
-  assert(opd->a09     != NULL);
   assert(opd->buffer  != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return freal_40b(fmt,opd,128);
+  return freal_40b(a09,opd,128);
 }
 
 /**************************************************************************/
 
-bool set_ieee(struct format *fmt,struct a09 *a09,int pass)
+bool set_ieee(struct a09 *a09,int pass)
 {
-  assert(fmt != NULL);
   assert(a09 != NULL);
   (void)pass;
   
-  fmt->Float = freal__ieee;
+  a09->format.Float = freal__ieee;
   symbol_find(a09,&(label){ .text = "__IEEE_754__" , .len = 12})->value = 1;
   symbol_find(a09,&(label){ .text = "__MSFP__"     , .len =  8})->value = 0;
   symbol_find(a09,&(label){ .text = "__LBFP__"     , .len =  8})->value = 0;
@@ -246,13 +241,12 @@ bool set_ieee(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-bool set_msfp(struct format *fmt,struct a09 *a09,int pass)
+bool set_msfp(struct a09 *a09,int pass)
 {
-  assert(fmt != NULL);
   assert(a09 != NULL);
   (void)pass;
   
-  fmt->Float = freal__msfp;
+  a09->format.Float = freal__msfp;
   symbol_find(a09,&(label){ .text = "__IEEE_754__" , .len = 12})->value = 0;
   symbol_find(a09,&(label){ .text = "__MSFP__"     , .len =  8})->value = 1;
   symbol_find(a09,&(label){ .text = "__LBFP__"     , .len =  8})->value = 0;
@@ -261,13 +255,12 @@ bool set_msfp(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-bool set_lbfp(struct format *fmt,struct a09 *a09,int pass)
+bool set_lbfp(struct a09 *a09,int pass)
 {
-  assert(fmt != NULL);
   assert(a09 != NULL);
   (void)pass;
   
-  fmt->Float = freal__lbfp;
+  a09->format.Float = freal__lbfp;
   symbol_find(a09,&(label){ .text = "__IEEE_754__" , .len = 12})->value = 0;
   symbol_find(a09,&(label){ .text = "__MSFP__"     , .len =  8})->value = 0;
   symbol_find(a09,&(label){ .text = "__LBFP__"     , .len =  8})->value = 1;

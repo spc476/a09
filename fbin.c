@@ -32,29 +32,28 @@ char const format_bin_usage[] = "";
 
 /**************************************************************************/
 
-static bool fbin_align(struct format *fmt,struct opcdata *opd)
+static bool fbin_align(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt != NULL);
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
-  assert(fmt->backend == BACKEND_BIN);
-  (void)fmt;
+  assert(a09->format.backend == BACKEND_BIN);
   
   if (opd->pass == 2)
-    if (fseek(opd->a09->out,opd->datasz,SEEK_CUR) == -1)
-      return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+    if (fseek(a09->out,opd->datasz,SEEK_CUR) == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
       
   return true;
 }
 
 /**************************************************************************/
 
-static bool fbin_org(struct format *format,struct opcdata *opd)
+static bool fbin_org(struct a09 *a09,struct opcdata *opd)
 {
-  assert(format != NULL);
-  assert(opd    != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
-  assert(format->backend == BACKEND_BIN);
+  assert(a09->format.backend == BACKEND_BIN);
   
   if (opd->pass == 2)
   {
@@ -65,47 +64,45 @@ static bool fbin_org(struct format *format,struct opcdata *opd)
     ; what I was doing back in the past).
     ;--------------------------------------------------------------------*/
     
-    if (format->data)
+    if (a09->format.data)
     {
-      long int delta = opd->value.value - opd->a09->pc;
-      if (fseek(opd->a09->out,delta,SEEK_CUR) == -1)
-        return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+      long int delta = opd->value.value - a09->pc;
+      if (fseek(a09->out,delta,SEEK_CUR) == -1)
+        return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
     }
-    format->data = format;
+    a09->format.data = &a09->format;
   }
   
-  opd->a09->pc = opd->value.value;
+  a09->pc = opd->value.value;
   return true;
 }
 
 /**************************************************************************/
 
-static bool fbin_rmb(struct format *format,struct opcdata *opd)
+static bool fbin_rmb(struct a09 *a09,struct opcdata *opd)
 {
-  assert(format != NULL);
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1 ) || (opd->pass == 2));
-  assert(format->backend == BACKEND_BIN);
-  (void)format;
+  assert(a09->format.backend == BACKEND_BIN);
   
   if (opd->pass == 2)
   {
     if (opd->value.value == 0)
-      return message(opd->a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
-    if (fseek(opd->a09->out,opd->value.value,SEEK_CUR) == -1)
-      return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+      return message(a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
+    if (fseek(a09->out,opd->value.value,SEEK_CUR) == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
   }
   return true;
 }
 
 /**************************************************************************/
 
-static bool fbin_pass_end(struct format *format,struct a09 *a09,int pass)
+static bool fbin_pass_end(struct a09 *a09,int pass)
 {
-  (void)format;
   assert(a09 != NULL);
   assert((pass == 1) || (pass == 2));
-
+  
   if (pass == 2)
   {
     long len = ftell(a09->out);

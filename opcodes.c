@@ -189,15 +189,15 @@ bool parse_string(
 
 /**************************************************************************/
 
-static bool parse_dirext(struct opcdata *opd)
+static bool parse_dirext(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09         != NULL);
   assert(opd         != NULL);
-  assert(opd->a09    != NULL);
   assert(opd->buffer != NULL);
   
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
-  if (opd->value.defined && ((opd->value.value >> 8) == opd->a09->dp))
+  if (opd->value.defined && ((opd->value.value >> 8) == a09->dp))
   {
     opd->cycles += 2;
     opd->mode    = AM_DIRECT;
@@ -209,7 +209,7 @@ static bool parse_dirext(struct opcdata *opd)
   }
   
   if (!opd->value.defined)
-    return message(opd->a09,MSG_ERROR,"E0108: value needed on pass 1 not defined on pass 1");
+    return message(a09,MSG_ERROR,"E0108: value needed on pass 1 not defined on pass 1");
     
   return true;
 }
@@ -260,8 +260,9 @@ static bool check_pc_register(struct a09 *a09,char c)
 
 /**************************************************************************/
 
-static bool parse_operand(struct opcdata *opd)
+static bool parse_operand(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   
   bool  indexindirect = false;
@@ -275,16 +276,16 @@ static bool parse_operand(struct opcdata *opd)
   
   if (c == '#')
   {
-    if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+    if (!expr(&opd->value,a09,opd->buffer,opd->pass))
       return false;
       
     c = skip_space(opd->buffer);
     if (!isEOL(c))
     {
       if (c == ',')
-        return message(opd->a09,MSG_ERROR,"E0059: syntax error---mixing up immedate and indexed modes?");
+        return message(a09,MSG_ERROR,"E0059: syntax error---mixing up immedate and indexed modes?");
       else
-        return message(opd->a09,MSG_ERROR,"E0060: syntax error");
+        return message(a09,MSG_ERROR,"E0060: syntax error");
     }
     opd->mode = AM_IMMED;
     return true;
@@ -310,7 +311,7 @@ static bool parse_operand(struct opcdata *opd)
       case 'Y':
       case 'U':
       case 'S':
-           if (!check_index_register(opd->a09,opd->buffer->buf[opd->buffer->ridx]))
+           if (!check_index_register(a09,opd->buffer->buf[opd->buffer->ridx]))
              return false;
            opd->value.postbyte |= index_register(c);
            break;
@@ -328,7 +329,7 @@ static bool parse_operand(struct opcdata *opd)
            else
            {
              if (indexindirect)
-               return message(opd->a09,MSG_ERROR,"E0021: syntax error in index mode");
+               return message(a09,MSG_ERROR,"E0021: syntax error in index mode");
              opd->value.postbyte |= 0x02;
            }
            
@@ -338,23 +339,23 @@ static bool parse_operand(struct opcdata *opd)
              case 'Y':
              case 'U':
              case 'S':
-                  if (!check_index_register(opd->a09,opd->buffer->buf[opd->buffer->ridx+1]))
+                  if (!check_index_register(a09,opd->buffer->buf[opd->buffer->ridx+1]))
                     return false;
                   opd->value.postbyte |= index_register(c);
                   break;
-             default: return message(opd->a09,MSG_ERROR,"E0016: invalid index register");
+             default: return message(a09,MSG_ERROR,"E0016: invalid index register");
            }
            
            if (opd->buffer->buf[++opd->buffer->ridx] == ']')
            {
              if (!indexindirect)
-               return message(opd->a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
+               return message(a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
              opd->value.postbyte |= 0x10;
            }
            return true;
            
       default:
-           return message(opd->a09,MSG_ERROR,"E0018: invalid index register");
+           return message(a09,MSG_ERROR,"E0018: invalid index register");
     }
     
     c = skip_space(opd->buffer);
@@ -362,19 +363,19 @@ static bool parse_operand(struct opcdata *opd)
     if (isEOL(c) || isspace(c))
     {
       if (indexindirect)
-        return message(opd->a09,MSG_ERROR,"E0019: missing end of index indirect mode");
+        return message(a09,MSG_ERROR,"E0019: missing end of index indirect mode");
       opd->value.postbyte |= 0x04;
       return true;
     }
     else if (c == ']')
     {
       if (!indexindirect)
-        return message(opd->a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
+        return message(a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
       opd->value.postbyte |= 0x14;
       return true;
     }
     else if (c != '+')
-      return message(opd->a09,MSG_ERROR,"E0020: syntax error in post-increment index mode");
+      return message(a09,MSG_ERROR,"E0020: syntax error in post-increment index mode");
       
     opd->ecycles += 2;
     c             = opd->buffer->buf[opd->buffer->ridx++];
@@ -386,7 +387,7 @@ static bool parse_operand(struct opcdata *opd)
       if (opd->buffer->buf[opd->buffer->ridx++] == ']')
       {
         if (!indexindirect)
-          return message(opd->a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
+          return message(a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
         opd->value.postbyte |= 0x10;
       }
       return true;
@@ -394,11 +395,11 @@ static bool parse_operand(struct opcdata *opd)
     else if (isEOL(c) || isspace(c))
     {
       if (indexindirect)
-        return message(opd->a09,MSG_ERROR,"E0019: missing end of index indirect mode");
+        return message(a09,MSG_ERROR,"E0019: missing end of index indirect mode");
       return true;
     }
     else
-      return message(opd->a09,MSG_ERROR,"E0021: syntax error in index mode");
+      return message(a09,MSG_ERROR,"E0021: syntax error in index mode");
   }
   
   opd->buffer->ridx--; /*  ungetc() */
@@ -431,17 +432,17 @@ static bool parse_operand(struct opcdata *opd)
              case 'Y':
              case 'U':
              case 'S':
-                  if (!check_index_register(opd->a09,opd->buffer->buf[opd->buffer->ridx + 1]))
+                  if (!check_index_register(a09,opd->buffer->buf[opd->buffer->ridx + 1]))
                     return false;
                   opd->value.postbyte |= index_register(c);
                   break;
-             default: return message(opd->a09,MSG_ERROR,"E0018: invalid index register");
+             default: return message(a09,MSG_ERROR,"E0018: invalid index register");
            }
            c = opd->buffer->buf[++opd->buffer->ridx];
            if (c == ']')
            {
              if (!indexindirect)
-               return message(opd->a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
+               return message(a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
              opd->value.postbyte |= 0x10;
              c = opd->buffer->buf[++opd->buffer->ridx];
            }
@@ -449,14 +450,14 @@ static bool parse_operand(struct opcdata *opd)
            if (isEOL(c) || isspace(c))
              return true;
              
-           return message(opd->a09,MSG_ERROR,"E0022: invalid accumulator register in index mode");
+           return message(a09,MSG_ERROR,"E0022: invalid accumulator register in index mode");
            
       default:
            break;
     }
   }
   
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
     
   c = skip_space(opd->buffer);
@@ -464,7 +465,7 @@ static bool parse_operand(struct opcdata *opd)
   if (isEOL(c))
   {
     if (indexindirect)
-      return message(opd->a09,MSG_ERROR,"E0019: missing end of index indirect mode");
+      return message(a09,MSG_ERROR,"E0019: missing end of index indirect mode");
       
     if ((opd->value.bits == 5) || (opd->value.bits == 8))
     {
@@ -488,13 +489,13 @@ static bool parse_operand(struct opcdata *opd)
       opd->mode    = AM_EXTENDED;
       if (opd->pass == 2)
       {
-        if ((opd->value.value >> 8) == opd->a09->dp)
-          message(opd->a09,MSG_WARNING,"W0005: address could be 8-bits, maybe use '<'?");
+        if ((opd->value.value >> 8) == a09->dp)
+          message(a09,MSG_WARNING,"W0005: address could be 8-bits, maybe use '<'?");
       }
       return true;
     }
     
-    if (opd->value.defined && ((opd->value.value >> 8) == opd->a09->dp))
+    if (opd->value.defined && ((opd->value.value >> 8) == a09->dp))
     {
       opd->cycles += 2;
       opd->mode    = AM_DIRECT;
@@ -510,7 +511,7 @@ static bool parse_operand(struct opcdata *opd)
   if (c == ']')
   {
     if (!indexindirect)
-      return message(opd->a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
+      return message(a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
       
     opd->ecycles        += 2;
     opd->value.postbyte  = 0x9F;
@@ -520,7 +521,7 @@ static bool parse_operand(struct opcdata *opd)
   }
   
   if (c != ',')
-    return message(opd->a09,MSG_ERROR,"E0023: missing expected comma");
+    return message(a09,MSG_ERROR,"E0023: missing expected comma");
     
   opd->value.postbyte  = 0;
   opd->mode            = AM_INDEX;
@@ -532,7 +533,7 @@ static bool parse_operand(struct opcdata *opd)
     case 'Y':
     case 'U':
     case 'S':
-         if (!check_index_register(opd->a09,opd->buffer->buf[opd->buffer->ridx]))
+         if (!check_index_register(a09,opd->buffer->buf[opd->buffer->ridx]))
            return false;
          opd->value.postbyte |= index_register(c);
          if (opd->value.bits == 5)
@@ -544,11 +545,11 @@ static bool parse_operand(struct opcdata *opd)
              opd->value.postbyte |= 0x88;
              opd->bits            = 8;
              if (opd->pass == 2)
-               message(opd->a09,MSG_WARNING,"W0011: 5-bit offset upped to 8 bits for indirect mode");
+               message(a09,MSG_WARNING,"W0011: 5-bit offset upped to 8 bits for indirect mode");
            }
            else
            {
-             opd->value.postbyte |= value_5bit(opd->a09,opd->value.value,opd->pass);
+             opd->value.postbyte |= value_5bit(a09,opd->value.value,opd->pass);
              opd->bits            = 5;
            }
          }
@@ -577,12 +578,12 @@ static bool parse_operand(struct opcdata *opd)
                if ((opd->value.value < 16) || (opd->value.value > 65519u))
                {
                  if (indexindirect)
-                   message(opd->a09,MSG_WARNING,"W0007: offset could be 8-bits, maybe use '<'?");
+                   message(a09,MSG_WARNING,"W0007: offset could be 8-bits, maybe use '<'?");
                  else
-                   message(opd->a09,MSG_WARNING,"W0006: offset could be 5-bits, maybe use '<<'?");
+                   message(a09,MSG_WARNING,"W0006: offset could be 5-bits, maybe use '<<'?");
                }
                else if ((opd->value.value < 0x80) || (opd->value.value > 0xFF7F))
-                 message(opd->a09,MSG_WARNING,"W0007: offset could be 8-bits, maybe use '<'?");
+                 message(a09,MSG_WARNING,"W0007: offset could be 8-bits, maybe use '<'?");
              }
            }
            else if ((opd->value.value < 16) || (opd->value.value > 65519u))
@@ -632,19 +633,19 @@ static bool parse_operand(struct opcdata *opd)
          
     case 'P':
          if (toupper(opd->buffer->buf[opd->buffer->ridx]) != 'C')
-           return message(opd->a09,MSG_ERROR,"E0016: invalid index register");
+           return message(a09,MSG_ERROR,"E0016: invalid index register");
          opd->buffer->ridx++;
          if (toupper(opd->buffer->buf[opd->buffer->ridx]) == 'R')
          {
            opd->pcrel = true;
            opd->buffer->ridx++;
          }
-         if (!check_pc_register(opd->a09,opd->buffer->buf[opd->buffer->ridx]))
+         if (!check_pc_register(a09,opd->buffer->buf[opd->buffer->ridx]))
            return false;
            
          if (opd->value.bits == 0)
          {
-           uint16_t pc    = (uint16_t)(opd->a09->pc + opd->a09->phase) + 2 + (opd->op->page != 0);
+           uint16_t pc    = (uint16_t)(a09->pc + a09->phase) + 2 + (opd->op->page != 0);
            uint16_t delta = opd->value.value - pc;
            
            if (opd->value.unknownpass1)
@@ -655,7 +656,7 @@ static bool parse_operand(struct opcdata *opd)
              if (opd->pass == 2)
              {
                if ((delta < 0x80) || (delta > 0xFF7F))
-                 message(opd->a09,MSG_WARNING,"W0007: offset could be 8-bits, maybe use '<'?");
+                 message(a09,MSG_WARNING,"W0007: offset could be 8-bits, maybe use '<'?");
              }
            }
            else
@@ -689,14 +690,14 @@ static bool parse_operand(struct opcdata *opd)
          break;
          
     default:
-         return message(opd->a09,MSG_ERROR,"E0016: invalid index register");
+         return message(a09,MSG_ERROR,"E0016: invalid index register");
   }
   
   c = skip_space(opd->buffer);
   if (c == ']')
   {
     if (!indexindirect)
-      return message(opd->a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
+      return message(a09,MSG_ERROR,"E0017: end of indirection without start of indirection error");
     opd->value.postbyte |= 0x10;
     if (opd->bits == 5)
       opd->bits = 8;
@@ -707,15 +708,16 @@ static bool parse_operand(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_inh(struct opcdata *opd)
+static bool op_inh(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09     != NULL);
   assert(opd     != NULL);
   assert(opd->sz == 0);
   
-  if (!parse_operand(opd))
+  if (!parse_operand(a09,opd))
     return false;
   if (opd->mode != AM_INHERENT)
-    return message(opd->a09,MSG_ERROR,"E0024: operands found for op with no operands");
+    return message(a09,MSG_ERROR,"E0024: operands found for op with no operands");
     
   if (opd->op->page)
     opd->bytes[opd->sz++] = opd->op->page;
@@ -728,20 +730,20 @@ static bool op_inh(struct opcdata *opd)
   if ((opd->pass == 2) && (opd->op->opcode == 0x39)) /* RTS */
   {
     if (
-            (opd->a09->prevop == 0x17) /* LBSR         */
-         || (opd->a09->prevop == 0x8D) /* BSR          */
-         || (opd->a09->prevop == 0x9D) /* JSR direct   */
-         || (opd->a09->prevop == 0xAD) /* JSR index    */
-         || (opd->a09->prevop == 0xBD) /* JSR extended */
+            (a09->prevop == 0x17) /* LBSR         */
+         || (a09->prevop == 0x8D) /* BSR          */
+         || (a09->prevop == 0x9D) /* JSR direct   */
+         || (a09->prevop == 0xAD) /* JSR index    */
+         || (a09->prevop == 0xBD) /* JSR extended */
        )
     {
-      if (!labeled(opd))
-        message(opd->a09,MSG_WARNING,"W0020: BSR/LBSR/JSR followed by RTS, maybe use BRA/LBRA/JMP?");
+      if (!labeled(a09,opd))
+        message(a09,MSG_WARNING,"W0020: BSR/LBSR/JSR followed by RTS, maybe use BRA/LBRA/JMP?");
     }
-    else if(opd->a09->prevop == 0x35) /* PULS */
+    else if(a09->prevop == 0x35) /* PULS */
     {
-      if (!labeled(opd))
-        message(opd->a09,MSG_WARNING,"W0021: PULS followed by RTS, maybe add ',PC' to PULS?");
+      if (!labeled(a09,opd))
+        message(a09,MSG_WARNING,"W0021: PULS followed by RTS, maybe add ',PC' to PULS?");
     }
   }
   return true;
@@ -749,8 +751,9 @@ static bool op_inh(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool finish_index_bytes(struct opcdata *opd)
+static bool finish_index_bytes(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09       != NULL);
   assert(opd       != NULL);
   assert(opd->mode == AM_INDEX);
   
@@ -768,7 +771,7 @@ static bool finish_index_bytes(struct opcdata *opd)
   {
     if (opd->pcrel)
     {
-      uint16_t pc      = (uint16_t)(opd->a09->pc + opd->a09->phase) + opd->sz + 1;
+      uint16_t pc      = (uint16_t)(a09->pc + a09->phase) + opd->sz + 1;
       uint16_t dt      = opd->value.value - pc;
       opd->value.value = dt;
     }
@@ -777,7 +780,7 @@ static bool finish_index_bytes(struct opcdata *opd)
   else if (opd->bits == 16)
   {
     if (opd->pcrel)
-      opd->value.value = opd->value.value - ((uint16_t)(opd->a09->pc + opd->a09->phase) + opd->sz + 2);
+      opd->value.value = opd->value.value - ((uint16_t)(a09->pc + a09->phase) + opd->sz + 2);
     opd->bytes[opd->sz++] = opd->value.value >> 8;
     opd->bytes[opd->sz++] = opd->value.value & 255;
   }
@@ -786,14 +789,14 @@ static bool finish_index_bytes(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_idie(struct opcdata *opd)
+static bool op_idie(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd       != NULL);
-  assert(opd->sz   == 0);
-  assert(opd->a09  != NULL);
+  assert(a09     != NULL);
+  assert(opd     != NULL);
+  assert(opd->sz == 0);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (!parse_operand(opd))
+  if (!parse_operand(a09,opd))
     return false;
     
   if (opd->op->page)
@@ -809,25 +812,25 @@ static bool op_idie(struct opcdata *opd)
            opd->bytes[opd->sz++] = opd->value.value &  255;
          }
          else
-           opd->bytes[opd->sz++] = value_lsb(opd->a09,opd->value.value,opd->pass);
+           opd->bytes[opd->sz++] = value_lsb(a09,opd->value.value,opd->pass);
          return true;
          
     case AM_DIRECT:
          if (opd->pass == 2)
-           if ((opd->value.value >> 8) != opd->a09->dp)
-             message(opd->a09,MSG_WARNING,"W0025: address not in current DP");
-         if (opd->a09->exaddr && (opd->value.bits == 0))
-           message(opd->a09,MSG_WARNING,"W0026: direct address not explicitely given");
+           if ((opd->value.value >> 8) != a09->dp)
+             message(a09,MSG_WARNING,"W0025: address not in current DP");
+         if (a09->exaddr && (opd->value.bits == 0))
+           message(a09,MSG_WARNING,"W0026: direct address not explicitely given");
          opd->bytes[opd->sz++] = opd->op->opcode  + 0x10;
          opd->bytes[opd->sz++] = opd->value.value & 255;
          return true;
          
     case AM_INDEX:
-         return finish_index_bytes(opd);
+         return finish_index_bytes(a09,opd);
          
     case AM_EXTENDED:
-         if (opd->a09->exaddr && (opd->value.bits == 0))
-           message(opd->a09,MSG_WARNING,"W0027: extended address not explicitely given");
+         if (a09->exaddr && (opd->value.bits == 0))
+           message(a09,MSG_WARNING,"W0027: extended address not explicitely given");
          opd->bytes[opd->sz++] = opd->op->opcode  +  0x30;
          opd->bytes[opd->sz++] = opd->value.value >> 8;
          opd->bytes[opd->sz++] = opd->value.value &  255;
@@ -835,7 +838,7 @@ static bool op_idie(struct opcdata *opd)
          
     case AM_INHERENT:
     case AM_BRANCH:
-         return message(opd->a09,MSG_ERROR,"E0025: instruction not inherent");
+         return message(a09,MSG_ERROR,"E0025: instruction not inherent");
   }
   
   return false;
@@ -843,14 +846,14 @@ static bool op_idie(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_die(struct opcdata *opd)
+static bool op_die(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd       != NULL);
-  assert(opd->sz   == 0);
-  assert(opd->a09  != NULL);
+  assert(a09     != NULL);
+  assert(opd     != NULL);
+  assert(opd->sz == 0);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (!parse_operand(opd))
+  if (!parse_operand(a09,opd))
     return false;
     
   if (opd->op->page)
@@ -859,24 +862,24 @@ static bool op_die(struct opcdata *opd)
   switch(opd->mode)
   {
     case AM_IMMED:
-         return message(opd->a09,MSG_ERROR,"E0026: immediate mode not supported for opcode");
+         return message(a09,MSG_ERROR,"E0026: immediate mode not supported for opcode");
          
     case AM_DIRECT:
          if (opd->pass == 2)
-           if ((opd->value.value >> 8) != opd->a09->dp)
-             message(opd->a09,MSG_WARNING,"W0025: address not in current DP");
-         if (opd->a09->exaddr && (opd->value.bits == 0))
-           message(opd->a09,MSG_WARNING,"W0026: direct address not explicitely given");
+           if ((opd->value.value >> 8) != a09->dp)
+             message(a09,MSG_WARNING,"W0025: address not in current DP");
+         if (a09->exaddr && (opd->value.bits == 0))
+           message(a09,MSG_WARNING,"W0026: direct address not explicitely given");
          opd->bytes[opd->sz++] = opd->op->opcode  + ((opd->op->opcode < 0x80) ? 0x00 : 0x10);
          opd->bytes[opd->sz++] = opd->value.value & 255;
          return true;
          
     case AM_INDEX:
-         return finish_index_bytes(opd);
+         return finish_index_bytes(a09,opd);
          
     case AM_EXTENDED:
-         if (opd->a09->exaddr && (opd->value.bits == 0))
-           message(opd->a09,MSG_WARNING,"W0027: extended address not explicitely given");
+         if (a09->exaddr && (opd->value.bits == 0))
+           message(a09,MSG_WARNING,"W0027: extended address not explicitely given");
          opd->bytes[opd->sz++] = opd->op->opcode  +  ((opd->op->opcode < 0x80) ? 0x70 : 0x30);
          opd->bytes[opd->sz++] = opd->value.value >> 8;
          opd->bytes[opd->sz++] = opd->value.value &  255;
@@ -884,7 +887,7 @@ static bool op_die(struct opcdata *opd)
          
     case AM_INHERENT:
     case AM_BRANCH:
-         return message(opd->a09,MSG_ERROR,"E0027: Internal error---how did this happen?");
+         return message(a09,MSG_ERROR,"E0027: Internal error---how did this happen?");
   }
   
   return false;
@@ -892,32 +895,33 @@ static bool op_die(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_imm(struct opcdata *opd)
+static bool op_imm(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   
-  if (!parse_operand(opd))
+  if (!parse_operand(a09,opd))
     return false;
     
   if (opd->mode != AM_IMMED)
-    return message(opd->a09,MSG_ERROR,"E0028: instruction only supports immediate mode");
+    return message(a09,MSG_ERROR,"E0028: instruction only supports immediate mode");
     
   assert(opd->op->page == 0);
   opd->bytes[opd->sz++] = opd->op->opcode;
-  opd->bytes[opd->sz++] = value_lsb(opd->a09,opd->value.value,opd->pass);
+  opd->bytes[opd->sz++] = value_lsb(a09,opd->value.value,opd->pass);
   return true;
 }
 
 /**************************************************************************/
 
-static bool op_br(struct opcdata *opd)
+static bool op_br(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09           != NULL);
   assert(opd           != NULL);
-  assert(opd->a09      != NULL);
   assert(opd->sz       == 0);
   assert(opd->op->page == 0);
   
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
     
   if (opd->value.external)
@@ -927,14 +931,14 @@ static bool op_br(struct opcdata *opd)
   }
   else
   {
-    uint16_t delta = opd->value.value - (opd->a09->pc + 2);
+    uint16_t delta = opd->value.value - (a09->pc + 2);
     
     if ((opd->pass == 2) && (opd->op->opcode != 0x21) && (opd->op->opcode != 0x8D)) /* BRN,BSR is exempted */
     {
       if (delta == 0)
-        message(opd->a09,MSG_WARNING,"W0012: branch to next location, maybe remove?");
+        message(a09,MSG_WARNING,"W0012: branch to next location, maybe remove?");
       else if ((delta > 0x007F) && (delta < 0xFF80))
-        return message(opd->a09,MSG_ERROR,"E0029: target exceeds 8-bit range");
+        return message(a09,MSG_ERROR,"E0029: target exceeds 8-bit range");
     }
     
     opd->bytes[opd->sz++] = opd->op->opcode;
@@ -948,13 +952,13 @@ static bool op_br(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_lbr(struct opcdata *opd)
+static bool op_lbr(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->sz         == 0);
+  assert(a09     != NULL);
+  assert(opd     != NULL);
+  assert(opd->sz == 0);
   
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
     
   if (opd->op->page)
@@ -968,14 +972,14 @@ static bool op_lbr(struct opcdata *opd)
   }
   else
   {
-    uint16_t delta = opd->value.value - (opd->a09->pc + (opd->op->page ? 4 : 3));
+    uint16_t delta = opd->value.value - (a09->pc + (opd->op->page ? 4 : 3));
     
     if ((opd->pass == 2) && (opd->op->opcode != 0x21) && (opd->op->opcode != 0x17))
     {
       if (delta == 0)
-        message(opd->a09,MSG_WARNING,"W0012: branch to next location, maybe remove?");
+        message(a09,MSG_WARNING,"W0012: branch to next location, maybe remove?");
       else if ((delta < 0x80) || (delta > 0xFF80))
-        message(opd->a09,MSG_WARNING,"W0009: offset could be 8-bits, maybe use short branch?");
+        message(a09,MSG_WARNING,"W0009: offset could be 8-bits, maybe use short branch?");
     }
     
     opd->bytes[opd->sz++] = opd->op->opcode;
@@ -992,20 +996,21 @@ static bool op_lbr(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_lea(struct opcdata *opd)
+static bool op_lea(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09     != NULL);
   assert(opd     != NULL);
   assert(opd->op != NULL);
   
-  if (!parse_operand(opd))
+  if (!parse_operand(a09,opd))
     return false;
     
   if (opd->mode != AM_INDEX)
-    return message(opd->a09,MSG_ERROR,"E0030: bad operand");
+    return message(a09,MSG_ERROR,"E0030: bad operand");
     
   if (opd->op->page)
     opd->bytes[opd->sz++] = opd->op->page;
-  return finish_index_bytes(opd);
+  return finish_index_bytes(a09,opd);
 }
 
 /**************************************************************************/
@@ -1043,8 +1048,9 @@ static bool sop_findreg(struct indexregs const **ir,char const *src,char skip)
 
 /**************************************************************************/
 
-static bool op_pshpul(struct opcdata *opd)
+static bool op_pshpul(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09           != NULL);
   assert(opd           != NULL);
   assert(opd->op       != NULL);
   assert(opd->op->page == 0);
@@ -1065,7 +1071,7 @@ static bool op_pshpul(struct opcdata *opd)
       struct indexregs const *reg;
       
       if (!sop_findreg(&reg,&opd->buffer->buf[opd->buffer->ridx],skip))
-        return message(opd->a09,MSG_ERROR,"E0031: bad register name for PSH/PUL");
+        return message(a09,MSG_ERROR,"E0031: bad register name for PSH/PUL");
       opd->buffer->ridx += reg->reg[0];
       operand           |= reg->pushpull;
       opd->ecycles      += reg->bit16 ? 2 : 1;
@@ -1073,13 +1079,13 @@ static bool op_pshpul(struct opcdata *opd)
       if (isEOL(c))
         break;
       if (c != ',')
-        return message(opd->a09,MSG_ERROR,"E0032: missing comma in register list");
+        return message(a09,MSG_ERROR,"E0032: missing comma in register list");
     }
   }
   
   if (opd->pass == 1)
     if ((opd->op->opcode == 0x35) && (operand == 0x80))
-      message(opd->a09,MSG_WARNING,"W0024: only pulling PC, maybe use RTS?");
+      message(a09,MSG_WARNING,"W0024: only pulling PC, maybe use RTS?");
         
   opd->bytes[opd->sz++] = opd->op->opcode;
   opd->bytes[opd->sz++] = operand;
@@ -1088,8 +1094,9 @@ static bool op_pshpul(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool op_exg(struct opcdata *opd)
+static bool op_exg(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09           != NULL);
   assert(opd           != NULL);
   assert(opd->op       != NULL);
   assert(opd->op->page == 0);
@@ -1105,17 +1112,17 @@ static bool op_exg(struct opcdata *opd)
   opd->buffer->ridx--;
   
   if (!sop_findreg(&reg1,&opd->buffer->buf[opd->buffer->ridx],'\0'))
-    return message(opd->a09,MSG_ERROR,"E0033: bad register name for EXG/TFR");
+    return message(a09,MSG_ERROR,"E0033: bad register name for EXG/TFR");
   opd->buffer->ridx += reg1->reg[0];
   operand |= reg1->tehi;
   if (opd->buffer->buf[opd->buffer->ridx] != ',')
-    return message(opd->a09,MSG_ERROR,"E0034: missing comma");
+    return message(a09,MSG_ERROR,"E0034: missing comma");
   opd->buffer->ridx++;
   
   if (!sop_findreg(&reg2,&opd->buffer->buf[opd->buffer->ridx],'\0'))
-    return message(opd->a09,MSG_ERROR,"E0033: bad register name for EXG/TFR");
+    return message(a09,MSG_ERROR,"E0033: bad register name for EXG/TFR");
   if ((opd->pass == 1) && (reg1->bit16 != reg2->bit16))
-    message(opd->a09,MSG_WARNING,"W0008: ext/tfr mixed sized registers");
+    message(a09,MSG_WARNING,"W0008: ext/tfr mixed sized registers");
   operand |= reg2->telo;
   
   opd->bytes[opd->sz++] = opd->op->opcode;
@@ -1125,21 +1132,22 @@ static bool op_exg(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_equ(struct opcdata *opd)
+static bool pseudo_equ(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (!parse_dirext(opd))
-    return message(opd->a09,MSG_ERROR,"E0062: missing value for EQU");
+  if (!parse_dirext(a09,opd))
+    return message(a09,MSG_ERROR,"E0062: missing value for EQU");
     
   if (opd->pass == 1)
   {
-    struct symbol *sym = symbol_find(opd->a09,&opd->label);
+    struct symbol *sym = symbol_find(a09,&opd->label);
     if (sym == NULL)
-      return message(opd->a09,MSG_ERROR,"E0035: missing label for EQU");
+      return message(a09,MSG_ERROR,"E0035: missing label for EQU");
     if (sym->type != SYM_ADDRESS)
-      return message(opd->a09,MSG_ERROR,"E0036: trying to EQU a SET value");
+      return message(a09,MSG_ERROR,"E0036: trying to EQU a SET value");
       
     sym->value = opd->value.value;
     sym->type  = SYM_EQU;
@@ -1151,28 +1159,29 @@ static bool pseudo_equ(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_set(struct opcdata *opd)
+static bool pseudo_set(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (!parse_dirext(opd))
-    return message(opd->a09,MSG_ERROR,"E0063: missing value for SET");
+  if (!parse_dirext(a09,opd))
+    return message(a09,MSG_ERROR,"E0063: missing value for SET");
     
-  struct symbol *sym = symbol_find(opd->a09,&opd->label);
+  struct symbol *sym = symbol_find(a09,&opd->label);
   
   if (opd->pass == 1)
   {
     if (sym == NULL)
-      return message(opd->a09,MSG_ERROR,"E0037: missing label for SET");
-    assert(opd->a09->lnum == sym->ldef);
+      return message(a09,MSG_ERROR,"E0037: missing label for SET");
+    assert(a09->lnum == sym->ldef);
     sym->type = SYM_SET;
   }
   else
   {
     assert(sym       != NULL);
     assert(sym->type == SYM_SET);
-    sym->ldef = opd->a09->lnum;
+    sym->ldef = a09->lnum;
   }
   
   sym->value = opd->value.value;
@@ -1182,56 +1191,63 @@ static bool pseudo_set(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_rmb(struct opcdata *opd)
+static bool pseudo_rmb(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  assert((opd->pass == 1) || (opd->pass == 2));
+  
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
   opd->data   = true;
   opd->datasz = opd->value.value;
-  if (opd->a09->obj)
-    return opd->a09->format.rmb(&opd->a09->format,opd);
+  if (a09->obj)
+    return a09->format.rmb(a09,opd);
   else
     return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo_org(struct opcdata *opd)
+static bool pseudo_org(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (opd->a09->phase != 0)
-    return message(opd->a09,MSG_ERROR,"E0113: missing DEPHASE pseudoop");
+  if (a09->phase != 0)
+    return message(a09,MSG_ERROR,"E0113: missing DEPHASE pseudoop");
     
-  if (!parse_dirext(opd))
-    return message(opd->a09,MSG_ERROR,"E0039: missing value for ORG");
+  if (!parse_dirext(a09,opd))
+    return message(a09,MSG_ERROR,"E0039: missing value for ORG");
     
-  if (opd->a09->obj)
-    return opd->a09->format.org(&opd->a09->format,opd);
+  if (a09->obj)
+    return a09->format.org(a09,opd);
   else
   {
-    opd->a09->pc = opd->value.value;
+    a09->pc = opd->value.value;
     return true;
   }
 }
 
 /**************************************************************************/
 
-static bool pseudo_setdp(struct opcdata *opd)
+static bool pseudo_setdp(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
-  opd->a09->dp = value_lsb(opd->a09,opd->value.value,opd->pass);
-  return opd->a09->format.setdp(&opd->a09->format,opd);
+  a09->dp = value_lsb(a09,opd->value.value,opd->pass);
+  return a09->format.setdp(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo_end(struct opcdata *opd)
+static bool pseudo_end(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -1239,18 +1255,18 @@ static bool pseudo_end(struct opcdata *opd)
   if (!isEOL(c))
   {
     opd->buffer->ridx--;
-    if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
-      return message(opd->a09,MSG_ERROR,"E0050: bad value for ORG");
+    if (!expr(&opd->value,a09,opd->buffer,opd->pass))
+      return message(a09,MSG_ERROR,"E0050: bad value for ORG");
   }
-  return opd->a09->format.end(&opd->a09->format,opd);
+  return a09->format.end(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo_fcb(struct opcdata *opd)
+static bool pseudo_fcb(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09         != NULL);
   assert(opd         != NULL);
-  assert(opd->a09    != NULL);
   assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -1261,17 +1277,17 @@ static bool pseudo_fcb(struct opcdata *opd)
     skip_space(opd->buffer);
     opd->buffer->ridx--;
     opd->datasz++;
-    if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+    if (!expr(&opd->value,a09,opd->buffer,opd->pass))
       return false;
       
     if (opd->pass == 2)
     {
-      unsigned char byte = value_lsb(opd->a09,opd->value.value,opd->pass);
+      unsigned char byte = value_lsb(a09,opd->value.value,opd->pass);
       if (opd->sz < sizeof(opd->bytes))
         opd->bytes[opd->sz++] = byte;
-      if (opd->a09->obj)
+      if (a09->obj)
       {
-        if (!opd->a09->format.write(&opd->a09->format,opd,&byte,1,DATA))
+        if (!a09->format.write(a09,opd,&byte,1,DATA))
           return false;
       }
     }
@@ -1281,16 +1297,16 @@ static bool pseudo_fcb(struct opcdata *opd)
     if (isEOL(c))
       return true;
     if (c != ',')
-      return message(opd->a09,MSG_ERROR,"E0034: missing comma");
+      return message(a09,MSG_ERROR,"E0034: missing comma");
   }
 }
 
 /**************************************************************************/
 
-static bool pseudo_fdb(struct opcdata *opd)
+static bool pseudo_fdb(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09         != NULL);
   assert(opd         != NULL);
-  assert(opd->a09    != NULL);
   assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -1301,7 +1317,7 @@ static bool pseudo_fdb(struct opcdata *opd)
     skip_space(opd->buffer);
     opd->buffer->ridx--;
     opd->datasz += 2;
-    if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+    if (!expr(&opd->value,a09,opd->buffer,opd->pass))
       return false;
       
     if (opd->pass == 2)
@@ -1317,9 +1333,9 @@ static bool pseudo_fdb(struct opcdata *opd)
         opd->bytes[opd->sz++] = word[0];
         opd->bytes[opd->sz++] = word[1];
       }
-      if (opd->a09->obj)
+      if (a09->obj)
       {
-        if (!opd->a09->format.write(&opd->a09->format,opd,word,2,DATA))
+        if (!a09->format.write(a09,opd,word,2,DATA))
           return false;
       }
     }
@@ -1329,23 +1345,23 @@ static bool pseudo_fdb(struct opcdata *opd)
     if (isEOL(c))
       return true;
     if (c != ',')
-      return message(opd->a09,MSG_ERROR,"E0034: missing comma");
+      return message(a09,MSG_ERROR,"E0034: missing comma");
   }
 }
 
 /**************************************************************************/
 
-static bool pseudo_fcc(struct opcdata *opd)
+static bool pseudo_fcc(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   
   struct buffer textstring;
   char          c = skip_space(opd->buffer);
   
   if (c == '\0')
-    return message(opd->a09,MSG_ERROR,"E0010: unexpected end of input");
-  if (!collect_string(opd->a09,&textstring,opd->buffer,c))
+    return message(a09,MSG_ERROR,"E0010: unexpected end of input");
+  if (!collect_string(a09,&textstring,opd->buffer,c))
     return false;
     
   opd->data     = true;
@@ -1356,9 +1372,9 @@ static bool pseudo_fcc(struct opcdata *opd)
   {
     opd->sz = min(textstring.widx,sizeof(opd->bytes));
     memcpy(opd->bytes,textstring.buf,opd->sz);
-    if (opd->a09->obj)
+    if (a09->obj)
     {
-      if (!opd->a09->format.write(&opd->a09->format,opd,textstring.buf,textstring.widx,DATA))
+      if (!a09->format.write(a09,opd,textstring.buf,textstring.widx,DATA))
         return false;
     }
   }
@@ -1368,14 +1384,14 @@ static bool pseudo_fcc(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_ascii(struct opcdata *opd)
+static bool pseudo_ascii(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   
   struct buffer textstring;
   
-  if (!parse_string(opd->a09,&textstring,opd->buffer))
+  if (!parse_string(a09,&textstring,opd->buffer))
     return false;
     
   opd->data     = true;
@@ -1386,9 +1402,9 @@ static bool pseudo_ascii(struct opcdata *opd)
   {
     opd->sz = min(textstring.widx,sizeof(opd->bytes));
     memcpy(opd->bytes,textstring.buf,opd->sz);
-    if (opd->a09->obj)
+    if (a09->obj)
     {
-      if (!opd->a09->format.write(&opd->a09->format,opd,textstring.buf,textstring.widx,DATA))
+      if (!a09->format.write(a09,opd,textstring.buf,textstring.widx,DATA))
         return false;
     }
   }
@@ -1398,26 +1414,26 @@ static bool pseudo_ascii(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_include(struct opcdata *opd)
+static bool pseudo_include(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   
-  FILE          *in     = opd->a09->in;
-  char const    *infile = opd->a09->infile;
-  size_t         lnum   = opd->a09->lnum;
+  FILE          *in     = a09->in;
+  char const    *infile = a09->infile;
+  size_t         lnum   = a09->lnum;
   struct buffer  filename;
   bool           rc;
   
-  if (!parse_string(opd->a09,&filename,opd->buffer))
+  if (!parse_string(a09,&filename,opd->buffer))
     return false;
     
   assert(filename.widx < sizeof(filename.buf));
   filename.buf[filename.widx++] = '\0';
   
-  opd->a09->in = fopen(filename.buf,"r");
+  a09->in = fopen(filename.buf,"r");
   
-  if (opd->a09->in != NULL)
+  if (a09->in != NULL)
   {
     /*---------------------------------------------------------------------
     ; GCC -fanalyzer seems to get confused that I'm assigning the result of
@@ -1425,52 +1441,53 @@ static bool pseudo_include(struct opcdata *opd)
     ; following line.  It's not lost.  You have been warned.
     ;----------------------------------------------------------------------*/
     
-    opd->a09->infile = add_file_dep(opd->a09,filename.buf);
+    a09->infile = add_file_dep(a09,filename.buf);
   }
   else
   {
     char incfile[FILENAME_MAX];
     
-    for (size_t i = 0 ; i < opd->a09->nincs ; i++)
+    for (size_t i = 0 ; i < a09->nincs ; i++)
     {
-      snprintf(incfile,sizeof(incfile),"%s" DS "%s",opd->a09->includes[i],filename.buf);
-      opd->a09->in = fopen(incfile,"r");
-      if (opd->a09->in != NULL)
+      snprintf(incfile,sizeof(incfile),"%s" DS "%s",a09->includes[i],filename.buf);
+      a09->in = fopen(incfile,"r");
+      if (a09->in != NULL)
       {
-        opd->a09->infile = add_file_dep(opd->a09,incfile);
+        a09->infile = add_file_dep(a09,incfile);
         break;
       }
     }
     
-    if (opd->a09->in == NULL)
+    if (a09->in == NULL)
     {
-      opd->a09->in = in;
-      assert(opd->a09->infile == infile);
-      assert(opd->a09->lnum   == lnum);
-      return message(opd->a09,MSG_ERROR,"E0042: %s: '%s'",filename.buf,strerror(errno));
+      a09->in = in;
+      assert(a09->infile == infile);
+      assert(a09->lnum   == lnum);
+      return message(a09,MSG_ERROR,"E0042: %s: '%s'",filename.buf,strerror(errno));
     }
   }
   
-  symbol_find(opd->a09,&(label){ .text = "__INCLUDED__" , .len = 12})->value++;
+  symbol_find(a09,&(label){ .text = "__INCLUDED__" , .len = 12})->value++;
   
-  if ((opd->pass == 2) && (opd->a09->list != NULL))
-    print_list(opd->a09,opd,false);
+  if ((opd->pass == 2) && (a09->list != NULL))
+    print_list(a09,opd,false);
   
-  rc = assemble_pass(opd->a09,opd->pass);
+  rc = assemble_pass(a09,opd->pass);
   
-  symbol_find(opd->a09,&(label){ .text = "__INCLUDED__" , .len = 12})->value--;
+  symbol_find(a09,&(label){ .text = "__INCLUDED__" , .len = 12})->value--;
   
-  fclose(opd->a09->in);
-  opd->a09->in     = in;
-  opd->a09->infile = infile;
-  opd->a09->lnum   = lnum;
+  fclose(a09->in);
+  a09->in     = in;
+  a09->infile = infile;
+  a09->lnum   = lnum;
   return rc;
 }
 
 /**************************************************************************/
 
-static bool incbin(struct opcdata *opd,FILE *fp,long len,long start,struct buffer const *filename)
+static bool incbin(struct a09 *a09,struct opcdata *opd,FILE *fp,long len,long start,struct buffer const *filename)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert(fp  != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
@@ -1478,33 +1495,33 @@ static bool incbin(struct opcdata *opd,FILE *fp,long len,long start,struct buffe
   long fsize;
   
   if (fseek(fp,0,SEEK_END) == -1)
-    return message(opd->a09,MSG_ERROR,"E0042: %s: '%s'",filename->buf,strerror(errno));
+    return message(a09,MSG_ERROR,"E0042: %s: '%s'",filename->buf,strerror(errno));
   fsize = ftell(fp);
   if (fsize < 0)
-    return message(opd->a09,MSG_ERROR,"E0042: %s: '%s'",filename->buf,strerror(errno));
+    return message(a09,MSG_ERROR,"E0042: %s: '%s'",filename->buf,strerror(errno));
     
   if (fsize == 0)
-    return message(opd->a09,MSG_ERROR,"E0097: %s: contains no data",filename->buf);
+    return message(a09,MSG_ERROR,"E0097: %s: contains no data",filename->buf);
     
   if (start >= fsize)
-    return message(opd->a09,MSG_ERROR,"E0095: %s: not enough data",filename->buf);
+    return message(a09,MSG_ERROR,"E0095: %s: not enough data",filename->buf);
     
   if (len == 0)
     len = fsize - start;
   else if (len > 0)
   {
     if (len > fsize - start)
-      return message(opd->a09,MSG_ERROR,"E0095: %s: not enough data",filename->buf);
+      return message(a09,MSG_ERROR,"E0095: %s: not enough data",filename->buf);
   }
   else
   {
     len = (fsize + len) - start; /* len is < 0, so the + */
     if (len <= 0)
-      return message(opd->a09,MSG_ERROR,"E0095: %s: not enough data",filename->buf);
+      return message(a09,MSG_ERROR,"E0095: %s: not enough data",filename->buf);
   }
   
-  if (len > UINT16_MAX - opd->a09->pc)
-    return message(opd->a09,MSG_ERROR,"E0043: %s: file too big",filename->buf);
+  if (len > UINT16_MAX - a09->pc)
+    return message(a09,MSG_ERROR,"E0043: %s: file too big",filename->buf);
     
   assert(len   > 0);
   assert(start < fsize);
@@ -1515,14 +1532,14 @@ static bool incbin(struct opcdata *opd,FILE *fp,long len,long start,struct buffe
   opd->truncate = opd->datasz > sizeof(opd->bytes);
   
   if (opd->pass == 1)
-    add_file_dep(opd->a09,filename->buf);
+    add_file_dep(a09,filename->buf);
   else if (opd->pass == 2)
   {
     size_t bsz;
     bool   fill = false;
     
     if (fseek(fp,start,SEEK_SET) == -1)
-      return message(opd->a09,MSG_ERROR,"E0042: %s: '%s'",filename->buf,strerror(errno));
+      return message(a09,MSG_ERROR,"E0042: %s: '%s'",filename->buf,strerror(errno));
       
     do
     {
@@ -1533,7 +1550,7 @@ static bool incbin(struct opcdata *opd,FILE *fp,long len,long start,struct buffe
       bsz           = fread(buffer,1,amount,fp);
       
       if (ferror(fp))
-        return message(opd->a09,MSG_ERROR,"E0044: %s: failed reading",filename->buf);
+        return message(a09,MSG_ERROR,"E0044: %s: failed reading",filename->buf);
         
       assert(amount <= (unsigned)len);
       len -= (long)amount;
@@ -1547,9 +1564,9 @@ static bool incbin(struct opcdata *opd,FILE *fp,long len,long start,struct buffe
         memcpy(opd->bytes,buffer,opd->sz);
       }
       
-      if (opd->a09->obj)
+      if (a09->obj)
       {
-        if (!opd->a09->format.write(&opd->a09->format,opd,buffer,bsz,DATA))
+        if (!a09->format.write(a09,opd,buffer,bsz,DATA))
           return false;
       }
     } while (bsz > 0);
@@ -1560,8 +1577,9 @@ static bool incbin(struct opcdata *opd,FILE *fp,long len,long start,struct buffe
 
 /**************************************************************************/
 
-static bool pseudo_incbin(struct opcdata *opd)
+static bool pseudo_incbin(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -1572,7 +1590,7 @@ static bool pseudo_incbin(struct opcdata *opd)
   long           len   = 0;
   bool           rc;
   
-  if (!parse_string(opd->a09,&filename,opd->buffer))
+  if (!parse_string(a09,&filename,opd->buffer))
     return false;
     
   assert(filename.widx < sizeof(filename.buf));
@@ -1586,10 +1604,10 @@ static bool pseudo_incbin(struct opcdata *opd)
   if (c == ',')
   {
     struct value v;
-    if (!expr(&v,opd->a09,opd->buffer,opd->pass))
+    if (!expr(&v,a09,opd->buffer,opd->pass))
       return false;
     if ((opd->pass == 2) && !v.defined)
-      return message(opd->a09,MSG_ERROR,"E0094: value not defined");
+      return message(a09,MSG_ERROR,"E0094: value not defined");
     start = v.value;
     
     c = skip_space(opd->buffer);
@@ -1603,12 +1621,12 @@ static bool pseudo_incbin(struct opcdata *opd)
       else
         opd->buffer->ridx--;
         
-      if (!expr(&v,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&v,a09,opd->buffer,opd->pass))
         return false;
       if ((opd->pass == 2) && !v.defined)
-        return message(opd->a09,MSG_ERROR,"E0094: value not defined");
+        return message(a09,MSG_ERROR,"E0094: value not defined");
       if (v.value == 0)
-        return message(opd->a09,MSG_ERROR,"E0096: size can't be 0");
+        return message(a09,MSG_ERROR,"E0096: size can't be 0");
       len = v.value;
       if (neg)
         len = -len;
@@ -1617,17 +1635,18 @@ static bool pseudo_incbin(struct opcdata *opd)
   
   fp = fopen(filename.buf,"rb");
   if (fp == NULL)
-    return message(opd->a09,MSG_ERROR,"E0042: %s: '%s'",filename.buf,strerror(errno));
+    return message(a09,MSG_ERROR,"E0042: %s: '%s'",filename.buf,strerror(errno));
     
-  rc = incbin(opd,fp,len,start,&filename);
+  rc = incbin(a09,opd,fp,len,start,&filename);
   fclose(fp);
   return rc;
 }
 
 /**************************************************************************/
 
-static bool pseudo_extdp(struct opcdata *opd)
+static bool pseudo_extdp(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -1638,16 +1657,16 @@ static bool pseudo_extdp(struct opcdata *opd)
     char           c = skip_space(opd->buffer);
     
     if (isEOL(c))
-      return message(opd->a09,MSG_ERROR,"E0045: EXTDP missing label");
+      return message(a09,MSG_ERROR,"E0045: EXTDP missing label");
     opd->buffer->ridx--;
-    if (!parse_label(&label,opd->buffer,opd->a09,opd->pass))
+    if (!parse_label(&label,opd->buffer,a09,opd->pass))
       return false;
-    sym = symbol_find(opd->a09,&label);
+    sym = symbol_find(a09,&label);
     if (sym != NULL)
-      return message(opd->a09,MSG_ERROR,"E0064: symbol '%.*s' already defined",sym->name.len,sym->name.text);
-    sym = symbol_add(opd->a09,&label,0x80);
+      return message(a09,MSG_ERROR,"E0064: symbol '%.*s' already defined",sym->name.len,sym->name.text);
+    sym = symbol_add(a09,&label,0x80);
     if (sym == NULL)
-      return message(opd->a09,MSG_ERROR,"E0046: out of memory");
+      return message(a09,MSG_ERROR,"E0046: out of memory");
     sym->type = SYM_EXTERN;
     sym->bits = 8;
   }
@@ -1657,8 +1676,9 @@ static bool pseudo_extdp(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_extern(struct opcdata *opd)
+static bool pseudo_extern(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -1669,16 +1689,16 @@ static bool pseudo_extern(struct opcdata *opd)
     char           c = skip_space(opd->buffer);
     
     if (isEOL(c))
-      return message(opd->a09,MSG_ERROR,"E0047: EXTERN missing label");
+      return message(a09,MSG_ERROR,"E0047: EXTERN missing label");
     opd->buffer->ridx--;
-    if (!parse_label(&label,opd->buffer,opd->a09,opd->pass))
+    if (!parse_label(&label,opd->buffer,a09,opd->pass))
       return false;
-    sym = symbol_find(opd->a09,&label);
+    sym = symbol_find(a09,&label);
     if (sym != NULL)
-      return message(opd->a09,MSG_ERROR,"E0064: symbol '%.*s' already defined",sym->name.len,sym->name.text);
-    sym = symbol_add(opd->a09,&label,0x8000);
+      return message(a09,MSG_ERROR,"E0064: symbol '%.*s' already defined",sym->name.len,sym->name.text);
+    sym = symbol_add(a09,&label,0x8000);
     if (sym == NULL)
-      return message(opd->a09,MSG_ERROR,"E0046: out of memory");
+      return message(a09,MSG_ERROR,"E0046: out of memory");
     sym->type = SYM_EXTERN;
     sym->bits = 16;
   }
@@ -1688,16 +1708,17 @@ static bool pseudo_extern(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_public(struct opcdata *opd)
+static bool pseudo_public(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 1)
   {
-    struct symbol *sym = symbol_find(opd->a09,&opd->label);
+    struct symbol *sym = symbol_find(a09,&opd->label);
     if (sym == NULL)
-      return message(opd->a09,MSG_ERROR,"E0048: missing label or expression for PUBLIC");
+      return message(a09,MSG_ERROR,"E0048: missing label or expression for PUBLIC");
     sym->type = SYM_PUBLIC;
   }
   
@@ -1706,45 +1727,49 @@ static bool pseudo_public(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo__code(struct opcdata *opd)
+static bool pseudo__code(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 1)
-    message(opd->a09,MSG_WARNING,"W0000: FEATURE NOT FINISHED");
-  return opd->a09->format.code(&opd->a09->format,opd);
+    message(a09,MSG_WARNING,"W0000: FEATURE NOT FINISHED");
+  return a09->format.code(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__dp(struct opcdata *opd)
+static bool pseudo__dp(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 1)
-    message(opd->a09,MSG_WARNING,"W0000: FEATURE NOT FINISHED");
-  return opd->a09->format.dp(&opd->a09->format,opd);
+    message(a09,MSG_WARNING,"W0000: FEATURE NOT FINISHED");
+  return a09->format.dp(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo_align(struct opcdata *opd)
+static bool pseudo_align(struct a09 *a09,struct opcdata *opd)
 {
   uint16_t rem;
   
+  assert(a09 != NULL);
   assert(opd != NULL);
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
     
   if (opd->value.unknownpass1)
-    return message(opd->a09,MSG_ERROR,"E0051: value for ALIGN must be known in pass 1");
+    return message(a09,MSG_ERROR,"E0051: value for ALIGN must be known in pass 1");
     
   if (opd->value.value == 0)
-    return message(opd->a09,MSG_ERROR,"E0008: divide by 0 error");
+    return message(a09,MSG_ERROR,"E0008: divide by 0 error");
     
-  rem = opd->a09->pc % opd->value.value;
+  rem = a09->pc % opd->value.value;
   if (rem == 0)
     return true;
     
@@ -1752,22 +1777,22 @@ static bool pseudo_align(struct opcdata *opd)
   opd->datasz   = opd->value.value - rem;
   opd->truncate = opd->datasz > sizeof(opd->bytes);
   
-  return opd->a09->format.align(&opd->a09->format,opd);
+  return a09->format.align(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo_fcs(struct opcdata *opd)
+static bool pseudo_fcs(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   
   struct buffer textstring;
   char          c = skip_space(opd->buffer);
   
   if (c == '\0')
-    return message(opd->a09,MSG_ERROR,"E0010: unexpected end of input");
-  if (!collect_string(opd->a09,&textstring,opd->buffer,c))
+    return message(a09,MSG_ERROR,"E0010: unexpected end of input");
+  if (!collect_string(a09,&textstring,opd->buffer,c))
     return false;
     
   opd->data     = true;
@@ -1779,9 +1804,9 @@ static bool pseudo_fcs(struct opcdata *opd)
     textstring.buf[textstring.widx - 1] |= 0x80;
     opd->sz = min(textstring.widx,sizeof(opd->bytes));
     memcpy(opd->bytes,textstring.buf,opd->sz);
-    if (opd->a09->obj)
+    if (a09->obj)
     {
-      if (!opd->a09->format.write(&opd->a09->format,opd,textstring.buf,textstring.widx,DATA))
+      if (!a09->format.write(a09,opd,textstring.buf,textstring.widx,DATA))
         return false;
     }
   }
@@ -1791,21 +1816,21 @@ static bool pseudo_fcs(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_fcn(struct opcdata *opd)
+static bool pseudo_fcn(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   
   struct buffer textstring;
   char          c = skip_space(opd->buffer);
   
   if (c == '\0')
-    return message(opd->a09,MSG_ERROR,"E0010: unexpected end of input");
-  if (!collect_string(opd->a09,&textstring,opd->buffer,c))
+    return message(a09,MSG_ERROR,"E0010: unexpected end of input");
+  if (!collect_string(a09,&textstring,opd->buffer,c))
     return false;
     
   if (textstring.widx == sizeof(textstring.buf))
-    return message(opd->a09,MSG_ERROR,"E0071: string too long");
+    return message(a09,MSG_ERROR,"E0071: string too long");
     
   textstring.buf[textstring.widx++] = '\0';
   opd->data                         = true;
@@ -1816,8 +1841,8 @@ static bool pseudo_fcn(struct opcdata *opd)
   {
     opd->sz = min(textstring.widx,sizeof(opd->bytes));
     memcpy(opd->bytes,textstring.buf,opd->sz);
-    if (opd->a09->obj)
-      if (!opd->a09->format.write(&opd->a09->format,opd,textstring.buf,textstring.widx,DATA))
+    if (a09->obj)
+      if (!a09->format.write(a09,opd,textstring.buf,textstring.widx,DATA))
         return false;
   }
   return true;
@@ -1825,68 +1850,69 @@ static bool pseudo_fcn(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo__assert(struct opcdata *opd)
+static bool pseudo__assert(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
+
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return opd->a09->format.Assert(&opd->a09->format,opd);
+  return a09->format.Assert(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__endtst(struct opcdata *opd)
+static bool pseudo__endtst(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return opd->a09->format.endtst(&opd->a09->format,opd);
+  return a09->format.endtst(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__notest(struct opcdata *opd)
+static bool pseudo__notest(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return fdefault__test(&opd->a09->format,opd);
+  return fdefault__test(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__test(struct opcdata *opd)
+static bool pseudo__test(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return opd->a09->format.test(&opd->a09->format,opd);
+  return a09->format.test(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__troff(struct opcdata *opd)
+static bool pseudo__troff(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return opd->a09->format.troff(&opd->a09->format,opd);
+  return a09->format.troff(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__tron(struct opcdata *opd)
+static bool pseudo__tron(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return opd->a09->format.tron(&opd->a09->format,opd);
+  return a09->format.tron(a09,opd);
 }
 
 /**************************************************************************/
@@ -1907,10 +1933,10 @@ static void uses_all(tree__s *tree,char const *filename)
 
 /**************************************************************************/
 
-static bool pseudo__opt(struct opcdata *opd)
+static bool pseudo__opt(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) | (opd->pass == 2));
   
   label tmp;
@@ -1922,9 +1948,9 @@ static bool pseudo__opt(struct opcdata *opd)
     upper_label(&tmp);
     
     if ((tmp.len == 4) && (memcmp(tmp.text,"TEST",4) == 0))
-      return test__opt(opd);
+      return test__opt(a09,opd);
     else
-      return opd->a09->format.opt(&opd->a09->format,opd,&tmp);
+      return a09->format.opt(a09,opd,&tmp);
   }
   
   c = skip_space(opd->buffer);
@@ -1941,16 +1967,16 @@ static bool pseudo__opt(struct opcdata *opd)
       
       if (c == '*')
       {
-        uses_all(opd->a09->symtab,opd->a09->infile);
+        uses_all(a09->symtab,a09->infile);
         return true;
       }
       
       opd->buffer->ridx--;
-      if (!parse_label(&tmp,opd->buffer,opd->a09,opd->pass))
+      if (!parse_label(&tmp,opd->buffer,a09,opd->pass))
         return false;
-      sym = symbol_find(opd->a09,&tmp);
+      sym = symbol_find(a09,&tmp);
       if (sym == NULL)
-        return message(opd->a09,MSG_ERROR,"E0076: label not defined");
+        return message(a09,MSG_ERROR,"E0076: label not defined");
       sym->refs++;
     }
     
@@ -1961,14 +1987,14 @@ static bool pseudo__opt(struct opcdata *opd)
   {
     skip_space(opd->buffer);
     opd->buffer->ridx--;
-    return disable_warning(opd->a09,&opd->buffer->buf[opd->buffer->ridx]);
+    return disable_warning(a09,&opd->buffer->buf[opd->buffer->ridx]);
   }
   
   else if ((tmp.len == 6) && (memcmp(tmp.text,"ENABLE",6) == 0))
   {
     skip_space(opd->buffer);
     opd->buffer->ridx--;
-    return enable_warning(opd->a09,&opd->buffer->buf[opd->buffer->ridx]);
+    return enable_warning(a09,&opd->buffer->buf[opd->buffer->ridx]);
   }
   
   else if ((tmp.len == 3) && (memcmp(tmp.text,"OBJ",3) == 0))
@@ -1977,11 +2003,11 @@ static bool pseudo__opt(struct opcdata *opd)
     read_label(opd->buffer,&tmp,c);
     upper_label(&tmp);
     if ((tmp.len == 5) && (memcmp(tmp.text,"FALSE",5) == 0))
-      opd->a09->obj = false;
+      a09->obj = false;
     else if ((tmp.len == 4) && (memcmp(tmp.text,"TRUE",4) == 0))
-      opd->a09->obj = true;
+      a09->obj = true;
     else
-      return message(opd->a09,MSG_ERROR,"E0086: boolean value must be 'true' or 'false'");
+      return message(a09,MSG_ERROR,"E0086: boolean value must be 'true' or 'false'");
       
     return true;
   }
@@ -1992,33 +2018,33 @@ static bool pseudo__opt(struct opcdata *opd)
     read_label(opd->buffer,&tmp,c);
     upper_label(&tmp);
     if ((tmp.len == 4) && (memcmp(tmp.text,"IEEE",4) == 0))
-      set_ieee(&opd->a09->format,opd->a09,opd->pass);
+      set_ieee(a09,opd->pass);
     else if ((tmp.len == 4) && (memcmp(tmp.text,"MSFP",4) == 0))
-      set_msfp(&opd->a09->format,opd->a09,opd->pass);
+      set_msfp(a09,opd->pass);
     else if ((tmp.len == 4) && (memcmp(tmp.text,"LBFP",4) == 0))
-      set_lbfp(&opd->a09->format,opd->a09,opd->pass);
+      set_lbfp(a09,opd->pass);
     else
-      return message(opd->a09,MSG_ERROR,"E0098: Real format '%.*s' not supported",(int)tmp.len,tmp.text);
+      return message(a09,MSG_ERROR,"E0098: Real format '%.*s' not supported",(int)tmp.len,tmp.text);
       
     return true;
   }
   
   else if ((tmp.len == 5) && (memcmp(tmp.text,"DEBUG",5) == 0))
-    return message(opd->a09,MSG_DEBUG,".OPT * DEBUG");
+    return message(a09,MSG_DEBUG,".OPT * DEBUG");
     
   else if ((tmp.len == 2) && (memcmp(tmp.text,"CT",2) == 0))
   {
-    if (opd->a09->cycles && !opd->a09->cycles_total)
+    if (a09->cycles && !a09->cycles_total)
     {
-      opd->a09->cycles_total = true;
-      opd->a09->list_pad     += 8;
+      a09->cycles_total = true;
+      a09->list_pad     += 8;
     }
     return true;
   }
   
   else if ((tmp.len == 2) && (memcmp(tmp.text,"CC",2) == 0))
   {
-    opd->a09->total_cycles = 0;
+    a09->total_cycles = 0;
     return true;
   }
   
@@ -2028,16 +2054,16 @@ static bool pseudo__opt(struct opcdata *opd)
     read_label(opd->buffer,&tmp,c);
     upper_label(&tmp);
     if ((tmp.len == 5) && (memcmp(tmp.text,"FALSE",5) == 0))
-      opd->a09->exaddr = false;
+      a09->exaddr = false;
     else if ((tmp.len == 4) && (memcmp(tmp.text,"TRUE",4) == 0))
-      opd->a09->exaddr = true;
+      a09->exaddr = true;
     else
-      return message(opd->a09,MSG_ERROR,"E0086: boolean value must be 'true' or 'false'");
+      return message(a09,MSG_ERROR,"E0086: boolean value must be 'true' or 'false'");
       
     return true;
   }
   else
-    return message(opd->a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+    return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
 }
 
 /**************************************************************************/
@@ -2071,8 +2097,9 @@ static bool ccflags(unsigned char *p,struct a09 *a09,struct buffer *buffer)
 
 /**************************************************************************/
 
-static bool op_andcc(struct opcdata *opd)
+static bool op_andcc(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09           != NULL);
   assert(opd           != NULL);
   assert(opd->op->page == 0);
   
@@ -2081,7 +2108,7 @@ static bool op_andcc(struct opcdata *opd)
   {
     unsigned char cc;
     
-    if (!ccflags(&cc,opd->a09,opd->buffer))
+    if (!ccflags(&cc,a09,opd->buffer))
       return false;
       
     opd->bytes[opd->sz++] = opd->op->opcode;
@@ -2091,14 +2118,15 @@ static bool op_andcc(struct opcdata *opd)
   else
   {
     opd->buffer->ridx--;
-    return op_imm(opd);
+    return op_imm(a09,opd);
   }
 }
 
 /**************************************************************************/
 
-static bool op_orcc(struct opcdata *opd)
+static bool op_orcc(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09           != NULL);
   assert(opd           != NULL);
   assert(opd->op->page == 0);
   
@@ -2107,7 +2135,7 @@ static bool op_orcc(struct opcdata *opd)
   {
     unsigned char cc;
     
-    if (!ccflags(&cc,opd->a09,opd->buffer))
+    if (!ccflags(&cc,a09,opd->buffer))
       return false;
       
     opd->bytes[opd->sz++] = opd->op->opcode;
@@ -2117,43 +2145,43 @@ static bool op_orcc(struct opcdata *opd)
   else
   {
     opd->buffer->ridx--;
-    return op_imm(opd);
+    return op_imm(a09,opd);
   }
 }
 
 /**************************************************************************/
 
-static bool pseudo__float(struct opcdata *opd)
+static bool pseudo__float(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09         != NULL);
   assert(opd         != NULL);
-  assert(opd->a09    != NULL);
   assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  return opd->a09->format.Float(&opd->a09->format,opd);
+  return a09->format.Float(a09,opd);
 }
 
 /**************************************************************************/
 
-static bool pseudo__pcle(struct opcdata *opd)
+static bool pseudo__pcle(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09         != NULL);
   assert(opd         != NULL);
-  assert(opd->a09    != NULL);
   assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   skip_space(opd->buffer);
   opd->buffer->ridx--;
-  if (!expr(&opd->value,opd->a09,opd->buffer,opd->pass))
+  if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
     
   if (opd->pass == 2)
   {
-    message(opd->a09,MSG_DEBUG,"PC: %04X limit: %04X",opd->a09->pc,opd->value.value);
-    if ((uint16_t)(opd->a09->pc + opd->a09->phase) <= opd->value.value)
+    message(a09,MSG_DEBUG,"PC: %04X limit: %04X",a09->pc,opd->value.value);
+    if ((uint16_t)(a09->pc + a09->phase) <= opd->value.value)
       return true;
     else
-      return message(opd->a09,MSG_ERROR,"E0106: PC %04X exceeds given limit %04X",(uint16_t)(opd->a09->pc + opd->a09->phase),opd->value.value);
+      return message(a09,MSG_ERROR,"E0106: PC %04X exceeds given limit %04X",(uint16_t)(a09->pc + a09->phase),opd->value.value);
   }
   
   return true;
@@ -2161,60 +2189,62 @@ static bool pseudo__pcle(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool pseudo_phase(struct opcdata *opd)
+static bool pseudo_phase(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
-  assert((opd->pass == 1) || (opd->pass == 2));
-  
-  if (!parse_dirext(opd))
-    return message(opd->a09,MSG_ERROR,"E0114: missing value for PHASE");
-    
-  opd->a09->phase = opd->value.value - opd->a09->pc;
-  return true;
-}
-
-/**************************************************************************/
-
-static bool pseudo_dephase(struct opcdata *opd)
-{
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (opd->a09->phase == 0)
-    message(opd->a09,MSG_WARNING,"W0028: DEPHASE missing corresponding PHASE");
-  opd->a09->phase = 0;
+  if (!parse_dirext(a09,opd))
+    return message(a09,MSG_ERROR,"E0114: missing value for PHASE");
+    
+  a09->phase = opd->value.value - a09->pc;
   return true;
 }
 
 /**************************************************************************/
 
-static bool skip_block(struct opcdata *opd)
+static bool pseudo_dephase(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
+  assert(opd != NULL);
+  assert((opd->pass == 1) || (opd->pass == 2));
+  
+  if (a09->phase == 0)
+    message(a09,MSG_WARNING,"W0028: DEPHASE missing corresponding PHASE");
+  a09->phase = 0;
+  return true;
+}
+
+/**************************************************************************/
+
+static bool skip_block(struct a09 *a09,struct opcdata *opd)
+{
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   unsigned int depth = 1;
   
-  print_list(opd->a09,opd,false);
+  print_list(a09,opd,false);
   
-  while(!feof(opd->a09->in))
+  while(!feof(a09->in))
   {
     struct opcode const *op;
     label                label;
     char                 c;
     
-    if (!read_line(opd->a09,opd->a09->in,&opd->a09->inbuf))
+    if (!read_line(a09,a09->in,&a09->inbuf))
       return false;
       
-    opd->a09->lnum++;
-    parse_label(&label,&opd->a09->inbuf,opd->a09,opd->pass);
-    c = skip_space(&opd->a09->inbuf);
+    a09->lnum++;
+    parse_label(&label,&a09->inbuf,a09,opd->pass);
+    c = skip_space(&a09->inbuf);
     if (isEOL(c))
       continue;
-    opd->a09->inbuf.ridx--;
-    if (!parse_op(&opd->a09->inbuf,&op))
-      return message(opd->a09,MSG_ERROR,"E0003: unknown opcode");
+    a09->inbuf.ridx--;
+    if (!parse_op(&a09->inbuf,&op))
+      return message(a09,MSG_ERROR,"E0003: unknown opcode");
       
     if (strcmp(op->name,"IF") == 0)
       depth++;
@@ -2235,34 +2265,36 @@ static bool skip_block(struct opcdata *opd)
         return true;
     }
     else
-      print_list(opd->a09,opd,false);
+      print_list(a09,opd,false);
   }
   
-  return message(opd->a09,MSG_ERROR,"E0010: unexpected end of input");
+  return message(a09,MSG_ERROR,"E0010: unexpected end of input");
 }
 
 /**************************************************************************/
 
-static bool pseudo_if(struct opcdata *opd)
+static bool pseudo_if(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (!parse_dirext(opd))
-    return message(opd->a09,MSG_ERROR,"E0053: missing value for IF");
+  if (!parse_dirext(a09,opd))
+    return message(a09,MSG_ERROR,"E0053: missing value for IF");
     
   if ((opd->pass == 1) && opd->value.unknownpass1)
-    return message(opd->a09,MSG_ERROR,"E0058: value for IF must be defined for pass 1");
+    return message(a09,MSG_ERROR,"E0058: value for IF must be defined for pass 1");
     
   if (opd->value.value == 0)
-    return skip_block(opd);
+    return skip_block(a09,opd);
   return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo_ifdef(struct opcdata *opd)
+static bool pseudo_ifdef(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -2271,21 +2303,22 @@ static bool pseudo_ifdef(struct opcdata *opd)
   char           c = skip_space(opd->buffer);
   
   if (isEOL(c))
-    return message(opd->a09,MSG_ERROR,"E0067: IFDEF missing label");
+    return message(a09,MSG_ERROR,"E0067: IFDEF missing label");
   opd->buffer->ridx--;
-  if (!parse_label(&label,opd->buffer,opd->a09,opd->pass))
-    return message(opd->a09,MSG_ERROR,"E0068: label must be defined on pass 1");
-  sym = symbol_find(opd->a09,&label);
+  if (!parse_label(&label,opd->buffer,a09,opd->pass))
+    return message(a09,MSG_ERROR,"E0068: label must be defined on pass 1");
+  sym = symbol_find(a09,&label);
   
   if (sym == NULL)
-    return skip_block(opd);
+    return skip_block(a09,opd);
   return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo_ifndef(struct opcdata *opd)
+static bool pseudo_ifndef(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
@@ -2294,92 +2327,96 @@ static bool pseudo_ifndef(struct opcdata *opd)
   char           c = skip_space(opd->buffer);
   
   if (isEOL(c))
-    return message(opd->a09,MSG_ERROR,"E0069: IFNDEF missing label");
+    return message(a09,MSG_ERROR,"E0069: IFNDEF missing label");
   opd->buffer->ridx--;
-  if (!parse_label(&label,opd->buffer,opd->a09,opd->pass))
-    return message(opd->a09,MSG_ERROR,"E0068: label must be defined on pass 1");
-  sym = symbol_find(opd->a09,&label);
+  if (!parse_label(&label,opd->buffer,a09,opd->pass))
+    return message(a09,MSG_ERROR,"E0068: label must be defined on pass 1");
+  sym = symbol_find(a09,&label);
   
   if (sym != NULL)
-    return skip_block(opd);
+    return skip_block(a09,opd);
   return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo_else(struct opcdata *opd)
+static bool pseudo_else(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
-  skip_block(opd);
+  
+  skip_block(a09,opd);
   return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo_endif(struct opcdata *opd)
+static bool pseudo_endif(struct a09 *a09,struct opcdata *opd)
 {
+  (void)a09;
   (void)opd;
   return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo__error(struct opcdata *opd)
+static bool pseudo__error(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 1)
   {
     struct buffer msg;
     
-    if (!parse_string(opd->a09,&msg,opd->buffer))
+    if (!parse_string(a09,&msg,opd->buffer))
       return false;
     assert(msg.widx < sizeof(msg.buf));
     msg.buf[msg.widx++] = '\0';
-    message(opd->a09,MSG_ERROR,"E0038: %s",msg.buf);
+    message(a09,MSG_ERROR,"E0038: %s",msg.buf);
   }
   return false;
 }
 
 /**************************************************************************/
 
-static bool pseudo__warn(struct opcdata *opd)
+static bool pseudo__warn(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd      != NULL);
-  assert(opd->a09 != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 1)
   {
     struct buffer msg;
     
-    if (!parse_string(opd->a09,&msg,opd->buffer))
+    if (!parse_string(a09,&msg,opd->buffer))
       return false;
     assert(msg.widx < sizeof(msg.buf));
     msg.buf[msg.widx++] = '\0';
-    message(opd->a09,MSG_WARNING,"W0029: %s",msg.buf);
+    message(a09,MSG_WARNING,"W0029: %s",msg.buf);
   }
   return true;
 }
 
 /**************************************************************************/
 
-static bool pseudo_ifnot(struct opcdata *opd)
+static bool pseudo_ifnot(struct a09 *a09,struct opcdata *opd)
 {
+  assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (!parse_dirext(opd))
-    return message(opd->a09,MSG_ERROR,"E0053: missing value for IF");
+  if (!parse_dirext(a09,opd))
+    return message(a09,MSG_ERROR,"E0053: missing value for IF");
     
   if ((opd->pass == 1) && opd->value.unknownpass1)
-    return message(opd->a09,MSG_ERROR,"E0058: value for IF must be defined for pass 1");
+    return message(a09,MSG_ERROR,"E0058: value for IF must be defined for pass 1");
     
   if (opd->value.value != 0)
-    return skip_block(opd);
+    return skip_block(a09,opd);
   return true;
 }
 

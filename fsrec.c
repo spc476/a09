@@ -86,16 +86,15 @@ static void write_record(
 
 /**************************************************************************/
 
-static bool fsrec_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,char c)
+static bool fsrec_cmdline(struct a09 *a09,struct arg *arg,char c)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  (void)a09;
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
   assert(arg          != NULL);
   assert(c            != '\0');
   
-  struct format_srec *format = fmt->data;
+  struct format_srec *format = a09->format.data;
   
   switch(c)
   {
@@ -149,19 +148,18 @@ static bool fsrec_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,cha
 
 /**************************************************************************/
 
-static bool fsrec_pass_start(struct format *fmt,struct a09 *a09,int pass)
+static bool fsrec_pass_start(struct a09 *a09,int pass)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(a09          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
   assert((pass == 1) || (pass == 2));
   
-  set_ieee(fmt,a09,pass);
+  set_ieee(a09,pass);
   
   if (pass == 2)
   {
-    struct format_srec *format = fmt->data;
+    struct format_srec *format = a09->format.data;
     
     if (format->S0file != NULL)
     {
@@ -186,17 +184,16 @@ static bool fsrec_pass_start(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-static bool fsrec_pass_end(struct format *fmt,struct a09 *a09,int pass)
+static bool fsrec_pass_end(struct a09 *a09,int pass)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(a09          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
   assert((pass == 1) || (pass == 2));
   
   if (pass == 2)
   {
-    struct format_srec *format = fmt->data;
+    struct format_srec *format = a09->format.data;
     
     if (!format->endf)
     {
@@ -215,32 +212,31 @@ static bool fsrec_pass_end(struct format *fmt,struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-static bool fsrec_end(struct format *fmt,struct opcdata *opd)
+static bool fsrec_end(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_srec *format = fmt->data;
+    struct format_srec *format = a09->format.data;
     
     if (format->endf)
-      return message(opd->a09,MSG_ERROR,"E0056: END section already written");
+      return message(a09,MSG_ERROR,"E0056: END section already written");
       
     if (format->idx > 0)
     {
       format->totalbytes += format->idx;
       if (format->totalbytes > 65536uL)
-        return message(opd->a09,MSG_ERROR,"E0055: object size too large");
-      write_record(opd->a09->out,'1',format->addr,format->buffer,format->idx);
+        return message(a09,MSG_ERROR,"E0055: object size too large");
+      write_record(a09->out,'1',format->addr,format->buffer,format->idx);
     }
     if (!format->override && opd->value.defined)
-      write_record(opd->a09->out,'9',opd->value.value,NULL,0);
+      write_record(a09->out,'9',opd->value.value,NULL,0);
     else if (opd->value.defined)
-      write_record(opd->a09->out,'9',format->exec,NULL,0);
+      write_record(a09->out,'9',format->exec,NULL,0);
     format->endf  = true;
     format->execf = true;
   }
@@ -250,27 +246,23 @@ static bool fsrec_end(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool fsrec_org(
-        struct format  *fmt,
-        struct opcdata *opd
-)
+static bool fsrec_org(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_srec *format = fmt->data;
+    struct format_srec *format = a09->format.data;
     
     if (format->idx > 0)
     {
       format->totalbytes += format->idx;
       if (format->totalbytes > 65536uL)
-        return message(opd->a09,MSG_ERROR,"E0055: object size too large");
-      write_record(opd->a09->out,'1',format->addr,format->buffer,format->idx);
+        return message(a09,MSG_ERROR,"E0055: object size too large");
+      write_record(a09->out,'1',format->addr,format->buffer,format->idx);
       format->idx = 0;
     }
     
@@ -278,7 +270,7 @@ static bool fsrec_org(
       format->addr = opd->value.value;
   }
   
-  opd->a09->pc = opd->value.value;
+  a09->pc = opd->value.value;
   return true;
 }
 
@@ -286,20 +278,18 @@ static bool fsrec_org(
 
 static bool write_data(
         struct a09    *a09,
-        struct format *format,
         FILE          *out,
         void const    *ptr,
         size_t         len
 )
 {
-  assert(a09             != NULL);
-  assert(format          != NULL);
-  assert(format->data    != NULL);
-  assert(format->backend == BACKEND_SREC);
-  assert(out             != NULL);
-  assert(ptr             != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
+  assert(out                 != NULL);
+  assert(ptr                 != NULL);
   
-  struct format_srec *data   = format->data;
+  struct format_srec *data   = a09->format.data;
   char const         *buffer = ptr;
   
   for (size_t i = 0 ; i < len ; i++)
@@ -321,32 +311,32 @@ static bool write_data(
 
 /**************************************************************************/
 
-static bool fsrec_write(struct format *fmt,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
+static bool fsrec_write(struct a09 *a09,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(opd          != NULL);
-  assert(opd->pass    == 2);
-  assert(buffer       != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
+  assert(opd                 != NULL);
+  assert(opd->pass           == 2);
+  assert(buffer              != NULL);
   (void)instruction;
   
-  return write_data(opd->a09,fmt,opd->a09->out,buffer,len);
+  return write_data(a09,a09->out,buffer,len);
 }
 
 /**************************************************************************/
 
-static bool fsrec_align(struct format *fmt,struct opcdata *opd)
+static bool fsrec_align(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_srec *format = fmt->data;
+    struct format_srec *format = a09->format.data;
     
     if ((opd->datasz < 6) || format->zero)
     {
@@ -356,8 +346,8 @@ static bool fsrec_align(struct format *fmt,struct opcdata *opd)
         {
           format->totalbytes += format->recsize;
           if (format->totalbytes > 65536uL)
-            return message(opd->a09,MSG_ERROR,"E0055: object size too large");
-          write_record(opd->a09->out,'1',format->addr,format->buffer,format->recsize);
+            return message(a09,MSG_ERROR,"E0055: object size too large");
+          write_record(a09->out,'1',format->addr,format->buffer,format->recsize);
           format->addr += format->recsize;
           format->idx   = 0;
         }
@@ -370,8 +360,8 @@ static bool fsrec_align(struct format *fmt,struct opcdata *opd)
       {
         format->totalbytes += format->idx;
         if (format->totalbytes > 65536uL)
-          return message(opd->a09,MSG_ERROR,"E0055: object size too large");
-        write_record(opd->a09->out,'1',format->addr,format->buffer,format->idx);
+          return message(a09,MSG_ERROR,"E0055: object size too large");
+        write_record(a09->out,'1',format->addr,format->buffer,format->idx);
       }
       format->addr += format->idx + opd->datasz;
       format->idx   = 0;
@@ -383,20 +373,20 @@ static bool fsrec_align(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool fsrec_rmb(struct format *fmt,struct opcdata *opd)
+static bool fsrec_rmb(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_SREC);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_SREC);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_srec *format = fmt->data;
+    struct format_srec *format = a09->format.data;
     
     if (opd->value.value == 0)
-      return message(opd->a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
+      return message(a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
       
     if ((opd->value.value < 6) || format->zero)
     {
@@ -406,8 +396,8 @@ static bool fsrec_rmb(struct format *fmt,struct opcdata *opd)
         {
           format->totalbytes += format->recsize;
           if (format->totalbytes > 65536uL)
-            return message(opd->a09,MSG_ERROR,"E0055: object size too large");
-          write_record(opd->a09->out,'1',format->addr,format->buffer,format->recsize);
+            return message(a09,MSG_ERROR,"E0055: object size too large");
+          write_record(a09->out,'1',format->addr,format->buffer,format->recsize);
           format->addr += format->recsize;
           format->idx   = 0;
         }
@@ -420,8 +410,8 @@ static bool fsrec_rmb(struct format *fmt,struct opcdata *opd)
       {
         format->totalbytes += format->idx;
         if (format->totalbytes > 65536uL)
-          return message(opd->a09,MSG_ERROR,"E0055: object size too large");
-        write_record(opd->a09->out,'1',format->addr,format->buffer,format->idx);
+          return message(a09,MSG_ERROR,"E0055: object size too large");
+        write_record(a09->out,'1',format->addr,format->buffer,format->idx);
       }
       format->addr += format->idx + opd->value.value;
       format->idx   = 0;

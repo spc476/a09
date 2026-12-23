@@ -70,60 +70,67 @@ char const format_rsdos_usage[] =
         
 /**************************************************************************/
 
-static bool update_section_size(struct format_rsdos *format,struct opcdata *opd)
+static bool update_section_size(struct a09 *a09,struct opcdata *opd)
 {
-  unsigned char datasize[2];
-  long          pos;
-  long          size;
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
   
-  assert(format != NULL);
-  assert(opd    != NULL);
+  struct format_rsdos *format = a09->format.data;
+  unsigned char        datasize[2];
+  long                 pos;
+  long                 size;
   
-  pos = ftell(opd->a09->out);
+  pos = ftell(a09->out);
   if (pos == -1)
-    return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+    return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
   if (pos < format->section_start)
-    return message(opd->a09,MSG_ERROR,"E0054: Internal error---no header written?");
+    return message(a09,MSG_ERROR,"E0054: Internal error---no header written?");
   size = pos - format->section_start;
   if (size == 0)
   {
-    if (fseek(opd->a09->out,format->section_hdr,SEEK_SET) == -1)
-      return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+    if (fseek(a09->out,format->section_hdr,SEEK_SET) == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
     return true;
   }
   if (opd->pass == 2)
   {
     format->totalbytes += size;
     if (format->totalbytes > 65536L)
-      return message(opd->a09,MSG_ERROR,"E0055: object size too large");
+      return message(a09,MSG_ERROR,"E0055: object size too large");
   }
-  if (fseek(opd->a09->out,format->section_hdr + 1,SEEK_SET) == -1)
-    return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+  if (fseek(a09->out,format->section_hdr + 1,SEEK_SET) == -1)
+    return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
   datasize[0] = size >> 8;
   datasize[1] = size & 255;
-  if (fwrite(datasize,1,2,opd->a09->out) != 2)
-    return message(opd->a09,MSG_ERROR,"E0040: failed writing object file");
-  if (fseek(opd->a09->out,pos,SEEK_SET) == -1)
-    return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+  if (fwrite(datasize,1,2,a09->out) != 2)
+    return message(a09,MSG_ERROR,"E0040: failed writing object file");
+  if (fseek(a09->out,pos,SEEK_SET) == -1)
+    return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
   return true;
 }
 
 /**************************************************************************/
 
 static bool block_zero_write(
-        struct format_rsdos *format,
-        struct opcdata      *opd,
-        uint16_t             bsize
+        struct a09     *a09,
+        struct opcdata *opd,
+        uint16_t        bsize
 )
 {
-  assert(format != NULL);
-  assert(opd    != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
+  
+  struct format_rsdos *format = a09->format.data;
   
   if (opd->pass == 2)
   {
     if (!format->org)
-      return message(opd->a09,MSG_ERROR,"E0057: ORG directive missing");
+      return message(a09,MSG_ERROR,"E0057: ORG directive missing");
       
     /*----------------------------------------------------------------------
     ; If the alignment is less than the RSDOS program header size, then just
@@ -133,8 +140,8 @@ static bool block_zero_write(
     
     if (bsize < 6)
     {
-      if (fseek(opd->a09->out,bsize,SEEK_CUR) == -1)
-        return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+      if (fseek(a09->out,bsize,SEEK_CUR) == -1)
+        return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
     }
     else
     {
@@ -142,21 +149,21 @@ static bool block_zero_write(
       long          pos;
       uint16_t      addr;
       
-      if (!update_section_size(format,opd))
+      if (!update_section_size(a09,opd))
         return false;
         
-      pos    = ftell(opd->a09->out);
-      addr   = opd->a09->pc + bsize;
+      pos    = ftell(a09->out);
+      addr   = a09->pc + bsize;
       hdr[0] = 0;
       hdr[1] = 0;
       hdr[2] = 0;
       hdr[3] = addr >>   8;
       hdr[4] = addr &  255;
       
-      if (fwrite(hdr,1,sizeof(hdr),opd->a09->out) != sizeof(hdr))
-        return message(opd->a09,MSG_ERROR,"E0040: failed writing object file");
+      if (fwrite(hdr,1,sizeof(hdr),a09->out) != sizeof(hdr))
+        return message(a09,MSG_ERROR,"E0040: failed writing object file");
       format->section_hdr   = pos;
-      format->section_start = ftell(opd->a09->out);
+      format->section_start = ftell(a09->out);
     }
   }
   
@@ -165,38 +172,38 @@ static bool block_zero_write(
 
 /**************************************************************************/
 
-static bool frsdos_align(struct format *fmt,struct opcdata *opd)
+static bool frsdos_align(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_RSDOS);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
   
-  return block_zero_write(fmt->data,opd,opd->datasz);
+  return block_zero_write(a09,opd,opd->datasz);
 }
 
 /**************************************************************************/
 
-static bool frsdos_end(struct format *fmt,struct opcdata *opd)
+static bool frsdos_end(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_RSDOS);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_rsdos *format = fmt->data;
+    struct format_rsdos *format = a09->format.data;
     unsigned char        hdr[5];
     
     if (!format->org)
-      return message(opd->a09,MSG_ERROR,"E0057: ORG directive missing");
+      return message(a09,MSG_ERROR,"E0057: ORG directive missing");
       
     if (format->endf)
-      return message(opd->a09,MSG_ERROR,"E0056: END section already written");
+      return message(a09,MSG_ERROR,"E0056: END section already written");
       
-    if (!update_section_size(format,opd))
+    if (!update_section_size(a09,opd))
       return false;
       
     hdr[0] = 0xFF;
@@ -206,7 +213,7 @@ static bool frsdos_end(struct format *fmt,struct opcdata *opd)
     if (!opd->value.defined)
     {
       if (format->exec)
-        return message(opd->a09,MSG_ERROR,"E0111: missing label on END directive");
+        return message(a09,MSG_ERROR,"E0111: missing label on END directive");
       hdr[3] = 0;
       hdr[4] = 0;
     }
@@ -216,8 +223,8 @@ static bool frsdos_end(struct format *fmt,struct opcdata *opd)
       hdr[4] = opd->value.value &  255;
     }
     
-    if (fwrite(hdr,1,sizeof(hdr),opd->a09->out) != sizeof(hdr))
-      return message(opd->a09,MSG_ERROR,"E0040: failed writing object file");
+    if (fwrite(hdr,1,sizeof(hdr),a09->out) != sizeof(hdr))
+      return message(a09,MSG_ERROR,"E0040: failed writing object file");
     format->endf = true;
     
     if (format->name != NULL)
@@ -230,9 +237,9 @@ static bool frsdos_end(struct format *fmt,struct opcdata *opd)
       
       if (format->basicf == NULL)
       {
-        char const *p = strrchr(opd->a09->outfile,*DS);
+        char const *p = strrchr(a09->outfile,*DS);
         if (p == NULL)
-          p = opd->a09->outfile;
+          p = a09->outfile;
         format->basicf = rsdfn;
         
         for ( idx = 0 ; (p[idx] != '\0') && (idx < sizeof(rsdfn)-1) ; idx++)
@@ -276,7 +283,7 @@ static bool frsdos_end(struct format *fmt,struct opcdata *opd)
       }
       
       if (defusr && (format->usr != 0))
-        return message(opd->a09,MSG_ERROR,"E0072: can't use USR and DEFUSRn at the same time");
+        return message(a09,MSG_ERROR,"E0072: can't use USR and DEFUSRn at the same time");
         
       if (format->exec)
       {
@@ -286,7 +293,7 @@ static bool frsdos_end(struct format *fmt,struct opcdata *opd)
       
       basic = fopen(format->name,"w");
       if (basic == NULL)
-        return message(opd->a09,MSG_ERROR,"E0070: %s: %s",format->basicf,strerror(errno));
+        return message(a09,MSG_ERROR,"E0070: %s: %s",format->basicf,strerror(errno));
       fwrite(buffer,1,idx,basic);
       fputc('\n',basic);
       fclose(basic);
@@ -298,17 +305,17 @@ static bool frsdos_end(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool frsdos_org(struct format *fmt,struct opcdata *opd)
+static bool frsdos_org(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_RSDOS);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct format_rsdos *format = fmt->data;
+    struct format_rsdos *format = a09->format.data;
     long                 pos;
     unsigned char        hdr[5];
     
@@ -317,12 +324,12 @@ static bool frsdos_org(struct format *fmt,struct opcdata *opd)
     if (opd->value.value < format->entry)
       format->entry = opd->value.value;
       
-    if (!update_section_size(format,opd))
+    if (!update_section_size(a09,opd))
       return false;
       
-    pos = ftell(opd->a09->out);
+    pos = ftell(a09->out);
     if (pos == -1)
-      return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
       
     hdr[0] = 0;
     hdr[1] = 0;
@@ -330,60 +337,59 @@ static bool frsdos_org(struct format *fmt,struct opcdata *opd)
     hdr[3] = opd->value.value >>   8;
     hdr[4] = opd->value.value &  255;
     
-    if (fwrite(hdr,1,sizeof(hdr),opd->a09->out) != sizeof(hdr))
-      return message(opd->a09,MSG_ERROR,"E0040: failed writing object file");
+    if (fwrite(hdr,1,sizeof(hdr),a09->out) != sizeof(hdr))
+      return message(a09,MSG_ERROR,"E0040: failed writing object file");
       
     format->section_hdr   = pos;
-    format->section_start = ftell(opd->a09->out);
+    format->section_start = ftell(a09->out);
   }
   
-  opd->a09->pc = opd->value.value;
+  a09->pc = opd->value.value;
   return true;
 }
 
 /**************************************************************************/
 
-static bool frsdos_rmb(struct format *fmt,struct opcdata *opd)
+static bool frsdos_rmb(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_RSDOS);
-  assert(opd          != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
   
   if (opd->value.value == 0)
-    return message(opd->a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
-  return block_zero_write(fmt->data,opd,opd->value.value);
+    return message(a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
+  return block_zero_write(a09,opd,opd->value.value);
 }
 
 /**************************************************************************/
 
-static bool frsdos_write(struct format *fmt,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
+static bool frsdos_write(struct a09 *a09,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_RSDOS);
-  assert(opd          != NULL);
-  assert(opd->pass    == 2);
-  assert(buffer       != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
+  assert(opd->pass           == 2);
+  assert(buffer              != NULL);
   
-  struct format_rsdos *format = fmt->data;
+  struct format_rsdos *format = a09->format.data;
   if (!format->org)
-    return message(opd->a09,MSG_ERROR,"E0057: ORG directive missing");
-  return fdefault_write(fmt,opd,buffer,len,instruction);
+    return message(a09,MSG_ERROR,"E0057: ORG directive missing");
+  return fdefault_write(a09,opd,buffer,len,instruction);
 }
 
 /**************************************************************************/
 
-static bool frsdos_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,char c)
+static bool frsdos_cmdline(struct a09 *a09,struct arg *arg,char c)
 {
-  assert(fmt          != NULL);
-  assert(fmt->data    != NULL);
-  assert(fmt->backend == BACKEND_RSDOS);
-  (void)a09;
-  assert(arg          != NULL);
-  assert(c            != '\0');
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(arg                 != NULL);
+  assert(c                   != '\0');
   
-  struct format_rsdos *format = fmt->data;
+  struct format_rsdos *format = a09->format.data;
   
   switch(c)
   {
@@ -432,16 +438,15 @@ static bool frsdos_cmdline(struct format *fmt,struct a09 *a09,struct arg *arg,ch
 
 /**************************************************************************/
 
-static bool frsdos__opt(struct format *fmt,struct opcdata *opd,label *be)
+static bool frsdos__opt(struct a09 *a09,struct opcdata *opd,label *be)
 {
-  assert(fmt       != NULL);
-  assert(fmt->data != NULL);
-  assert(opd       != NULL);
-  assert(opd->a09  != NULL);
-  assert(be        != NULL);
+  assert(a09              != NULL);
+  assert(a09->format.data != NULL);
+  assert(opd              != NULL);
+  assert(be               != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct format_rsdos *format = fmt->data;
+  struct format_rsdos *format = a09->format.data;
   struct value         val;
   
   if ((be->len != 5) && (memcmp(be->text,"BASIC",5) != 0))
@@ -456,7 +461,7 @@ static bool frsdos__opt(struct format *fmt,struct opcdata *opd,label *be)
     
     if ((tmp.len == 3) && (memcmp(tmp.text,"USR",3) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       format->usr = val.value;
     }
@@ -464,22 +469,22 @@ static bool frsdos__opt(struct format *fmt,struct opcdata *opd,label *be)
     else if ((tmp.len == 7) && (memcmp(tmp.text,"DEFUSR",6) == 0))
     {
       if (!isdigit(tmp.text[6]))
-        return message(opd->a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+        return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       format->defusr[(size_t)(tmp.text[6] - '0')] = val.value;
     }
     
     else if ((tmp.len == 8) && (memcmp(tmp.text,"STRSPACE",8) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       format->strspace = val.value;
     }
     
     else if ((tmp.len == 4) && (memcmp(tmp.text,"LINE",4) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       format->line = val.value;
     }
@@ -489,7 +494,7 @@ static bool frsdos__opt(struct format *fmt,struct opcdata *opd,label *be)
       
     else if ((tmp.len == 4) && (memcmp(tmp.text,"CODE",4) == 0))
     {
-      if (!expr(&val,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&val,a09,opd->buffer,opd->pass))
         return false;
       format->line = val.value;
     }
@@ -498,7 +503,7 @@ static bool frsdos__opt(struct format *fmt,struct opcdata *opd,label *be)
       format->exec = true;
       
     else
-      return message(opd->a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+      return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
   }
   
   return true;

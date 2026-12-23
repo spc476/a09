@@ -175,10 +175,10 @@ struct Assert
 struct testdata
 {
   struct a09       *a09;
-  bool            (*fmtwrite)(struct format *,struct opcdata *,void const *,size_t,bool);
-  bool            (*fmtrmb)  (struct format *,struct opcdata *);
-  bool            (*fmtorg)  (struct format *,struct opcdata *);
-  bool            (*fmtalign)(struct format *,struct opcdata *);
+  bool            (*fmtwrite)(struct a09 *,struct opcdata *,void const *,size_t,bool);
+  bool            (*fmtrmb)  (struct a09 *,struct opcdata *);
+  bool            (*fmtorg)  (struct a09 *,struct opcdata *);
+  bool            (*fmtalign)(struct a09 *,struct opcdata *);
   tree__s          *Asserts;
   struct unittest  *units;
   size_t            nunits;
@@ -1304,22 +1304,21 @@ bool test_pass_end(struct a09 *a09,int pass)
 /**************************************************************************/
 
 static bool ftest_write(
-        struct format  *fmt,
+        struct a09     *a09,
         struct opcdata *opd,
         void const     *buffer,
         size_t          len,
         bool            instruction
 )
 {
-  assert(fmt             != NULL);
+  assert(a09             != NULL);
+  assert(a09->tests      != NULL);
+  assert(a09->runtests);
   assert(opd             != NULL);
   assert(buffer          != NULL);
   assert(opd->pass       == 2);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
   
-  struct testdata *data = opd->a09->tests;
+  struct testdata *data = a09->tests;
   
   memcpy(&data->memory[data->addr],buffer,len);
   for (size_t i = 0 ; i < len ; i++)
@@ -1332,26 +1331,26 @@ static bool ftest_write(
   }
   
   if (!data->intest)
-    return opd->a09->tests->fmtwrite(fmt,opd,buffer,len,instruction);
+    return a09->tests->fmtwrite(a09,opd,buffer,len,instruction);
   else
     return true;
 }
 
 /**************************************************************************/
 
-bool test__opt(struct opcdata *opd)
+bool test__opt(struct a09 *a09,struct opcdata *opd)
 {
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
+  assert(a09 != NULL);
+  assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  if (opd->a09->tests == NULL)
+  if (a09->tests == NULL)
     return true;
     
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
   
-  struct testdata *data = opd->a09->tests;
+  struct testdata *data = a09->tests;
   char             c    = skip_space(opd->buffer);
   label            tmp;
   
@@ -1364,15 +1363,15 @@ bool test__opt(struct opcdata *opd)
     {
       struct value addr;
       
-      if (!expr(&addr,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&addr,a09,opd->buffer,opd->pass))
         return false;
         
       if (data->intest)
-        return message(opd->a09,MSG_ERROR,"E0100: Can only assign test code outside a .TEST directive");
+        return message(a09,MSG_ERROR,"E0100: Can only assign test code outside a .TEST directive");
         
       data->inittestpc = addr.value;
       data->testpc     = addr.value;
-      message(opd->a09,MSG_DEBUG,"testloadpc=%04X",data->testpc);
+      message(a09,MSG_DEBUG,"testloadpc=%04X",data->testpc);
     }
   }
   
@@ -1403,28 +1402,28 @@ bool test__opt(struct opcdata *opd)
           case 'X': prot.exec  = true; break;
           case 'T': prot.tron  = true; break;
           case 'N':                    break;
-          default: return message(opd->a09,MSG_ERROR,"E0084: undefined protection bit '%c'",c);
+          default: return message(a09,MSG_ERROR,"E0084: undefined protection bit '%c'",c);
         }
       }
       
       c = skip_space(opd->buffer);
       if (c != ',')
-        return message(opd->a09,MSG_ERROR,"E0023: missing expected comma");
+        return message(a09,MSG_ERROR,"E0023: missing expected comma");
         
-      if (!expr(&low,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&low,a09,opd->buffer,opd->pass))
         return false;
       c = skip_space(opd->buffer);
       if (isEOL(c))
         high = low;
       else if (c != ',')
-        return message(opd->a09,MSG_ERROR,"E0023: missing expected comma");
+        return message(a09,MSG_ERROR,"E0023: missing expected comma");
       else
       {
-        if (!expr(&high,opd->a09,opd->buffer,opd->pass))
+        if (!expr(&high,a09,opd->buffer,opd->pass))
           return false;
       }
       
-      message(opd->a09,MSG_DEBUG,
+      message(a09,MSG_DEBUG,
         "LOW=%04X HIGH=%04X r=%s w=%s x=%s t=%s",
         low.value,
         high.value,
@@ -1436,7 +1435,7 @@ bool test__opt(struct opcdata *opd)
       
       if (data->intest)
       {
-        struct Assert *Assert = get_Assert(opd->a09,data,opd->a09->pc);
+        struct Assert *Assert = get_Assert(a09,data,a09->pc);
         if (Assert == NULL)
           return false;
           
@@ -1455,7 +1454,7 @@ bool test__opt(struct opcdata *opd)
         new->prog[6]                   = VM_PROT;
         new->prog[7]                   = VM_TRUE;
         new->prog[8]                   = VM_EXIT;
-        data->prot[opd->a09->pc].check = true;
+        data->prot[a09->pc].check = true;
       }
       else
       {
@@ -1469,17 +1468,17 @@ bool test__opt(struct opcdata *opd)
       struct value addr;
       struct value word;
       
-      if (!expr(&addr,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&addr,a09,opd->buffer,opd->pass))
         return false;
       c = skip_space(opd->buffer);
       if (c != ',')
-        return message(opd->a09,MSG_ERROR,"E0023: missing expected comma");
-      if (!expr(&word,opd->a09,opd->buffer,opd->pass))
+        return message(a09,MSG_ERROR,"E0023: missing expected comma");
+      if (!expr(&word,a09,opd->buffer,opd->pass))
         return false;
         
       if (data->intest)
       {
-        struct Assert *Assert = get_Assert(opd->a09,data,opd->a09->pc);
+        struct Assert *Assert = get_Assert(a09,data,a09->pc);
         if (Assert == NULL)
           return false;
           
@@ -1494,7 +1493,7 @@ bool test__opt(struct opcdata *opd)
         new->prog[4]                   = VM_TO16;
         new->prog[5]                   = VM_TRUE;
         new->prog[6]                   = VM_EXIT;
-        data->prot[opd->a09->pc].check = true;
+        data->prot[a09->pc].check = true;
       }
       else
       {
@@ -1508,17 +1507,17 @@ bool test__opt(struct opcdata *opd)
       struct value addr;
       struct value byte;
       
-      if (!expr(&addr,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&addr,a09,opd->buffer,opd->pass))
         return false;
       c = skip_space(opd->buffer);
       if (c != ',')
-        return message(opd->a09,MSG_ERROR,"E0023: missing expected comma");
-      if (!expr(&byte,opd->a09,opd->buffer,opd->pass))
+        return message(a09,MSG_ERROR,"E0023: missing expected comma");
+      if (!expr(&byte,a09,opd->buffer,opd->pass))
         return false;
         
       if (data->intest)
       {
-        struct Assert *Assert = get_Assert(opd->a09,data,opd->a09->pc);
+        struct Assert *Assert = get_Assert(a09,data,a09->pc);
         if (Assert == NULL)
           return false;
           
@@ -1533,7 +1532,7 @@ bool test__opt(struct opcdata *opd)
         new->prog[4]                   = VM_TO8;
         new->prog[5]                   = VM_TRUE;
         new->prog[6]                   = VM_EXIT;
-        data->prot[opd->a09->pc].check = true;
+        data->prot[a09->pc].check = true;
       }
       else
         data->memory[addr.value] = byte.value & 255;
@@ -1543,11 +1542,11 @@ bool test__opt(struct opcdata *opd)
     {
       struct value sp;
       
-      if (!expr(&sp,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&sp,a09,opd->buffer,opd->pass))
         return false;
         
       if (data->intest)
-        message(opd->a09,MSG_WARNING,"W0017: cannot assign the stack address within .TEST directive");
+        message(a09,MSG_WARNING,"W0017: cannot assign the stack address within .TEST directive");
         
       data->sp = sp.value;
     }
@@ -1556,14 +1555,14 @@ bool test__opt(struct opcdata *opd)
     {
       struct value size;
       
-      if (!expr(&size,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&size,a09,opd->buffer,opd->pass))
         return false;
         
       if (data->intest)
-        message(opd->a09,MSG_WARNING,"W0018: cannot assign the stack size within .TEST directive");
+        message(a09,MSG_WARNING,"W0018: cannot assign the stack size within .TEST directive");
         
       if ((size.value < 2) || (size.value > 4096))
-        return message(opd->a09,MSG_ERROR,"E0088: stack size must be between 2 and 4096");
+        return message(a09,MSG_ERROR,"E0088: stack size must be between 2 and 4096");
         
       data->stacksize = size.value;
     }
@@ -1571,38 +1570,38 @@ bool test__opt(struct opcdata *opd)
     else if ((tmp.len == 9) && (memcmp(tmp.text,"RANDOMIZE",9) == 0))
     {
       if (data->intest)
-        return message(opd->a09,MSG_ERROR,"E0089: can only set outside a .TEST directive");
-      opd->a09->rndtests = true;
+        return message(a09,MSG_ERROR,"E0089: can only set outside a .TEST directive");
+      a09->rndtests = true;
     }
     
     else if ((tmp.len == 3) && (memcmp(tmp.text,"ORG",3) == 0))
     {
       struct value addr;
       
-      if (!expr(&addr,opd->a09,opd->buffer,opd->pass))
+      if (!expr(&addr,a09,opd->buffer,opd->pass))
         return false;
         
       if (data->intest)
-        return message(opd->a09,MSG_ERROR,"E0100: Can only assign test code outside a .TEST directive");
+        return message(a09,MSG_ERROR,"E0100: Can only assign test code outside a .TEST directive");
         
       data->inittestpc = addr.value;
       data->testpc     = addr.value;
-      message(opd->a09,MSG_DEBUG,"testloadpc=%04X",data->testpc);
+      message(a09,MSG_DEBUG,"testloadpc=%04X",data->testpc);
     }
     
     else if ((tmp.len == 5) && (memcmp(tmp.text,"DEBUG",5) == 0))
-      return message(opd->a09,MSG_DEBUG,"OPT TEST DEBUG");
+      return message(a09,MSG_DEBUG,"OPT TEST DEBUG");
       
     else if ((tmp.len == 4) && (memcmp(tmp.text,"TRON",4) == 0))
     {
       if (!data->intest)
-        return message(opd->a09,MSG_WARNING,"W0023: cannot set TRON outside a .TEST directive");
+        return message(a09,MSG_WARNING,"W0023: cannot set TRON outside a .TEST directive");
       assert(data->nunits > 0);
       data->units[data->nunits-1].tron = true;
     }
     
     else
-      return message(opd->a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+      return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
   }
   
   return true;
@@ -1610,68 +1609,65 @@ bool test__opt(struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool ftest_align(struct format *fmt,struct opcdata *opd)
+static bool ftest_align(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt             != NULL);
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct testdata *data = opd->a09->tests;
+  struct testdata *data = a09->tests;
   
   if (opd->pass == 2)
     data->addr += opd->datasz;
     
   if (!data->intest)
-    return opd->a09->tests->fmtalign(fmt,opd);
+    return a09->tests->fmtalign(a09,opd);
   else
     return true;
 }
 
 /**************************************************************************/
 
-static bool ftest_org(struct format *fmt,struct opcdata *opd)
+static bool ftest_org(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct testdata *data = opd->a09->tests;
+  struct testdata *data = a09->tests;
   
   if (opd->pass == 2)
     data->addr = opd->value.value;
     
   if (!data->intest)
-    return opd->a09->tests->fmtorg(fmt,opd);
+    return a09->tests->fmtorg(a09,opd);
   else
   {
-    opd->a09->pc = opd->value.value;
+    a09->pc = opd->value.value;
     return true;
   }
 }
 
 /**************************************************************************/
 
-static bool ftest_rmb(struct format *fmt,struct opcdata *opd)
+static bool ftest_rmb(struct a09 *a09,struct opcdata *opd)
 {
-  assert(fmt             != NULL);
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct testdata *data = opd->a09->tests;
+  struct testdata *data = a09->tests;
   
   if (opd->pass == 2)
   {
     if (opd->value.value == 0)
-      return message(opd->a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
+      return message(a09,MSG_ERROR,"E0099: Can't reserve 0 bytes of memory");
       
     for (size_t i = 0 ; i < opd->value.value ; i++)
     {
@@ -1683,34 +1679,34 @@ static bool ftest_rmb(struct format *fmt,struct opcdata *opd)
   }
   
   if (!data->intest)
-    return opd->a09->tests->fmtrmb(fmt,opd);
+    return a09->tests->fmtrmb(a09,opd);
   else
     return true;
 }
 
 /**************************************************************************/
 
-static bool ftest__test(struct format *fmt,struct opcdata *opd)
+static bool ftest__test(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd             != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct testdata *data = opd->a09->tests;
+  struct testdata *data = a09->tests;
   
   if (data->intest)
-    return message(opd->a09,MSG_ERROR,"E0078: cannot nest .TEST");
+    return message(a09,MSG_ERROR,"E0078: cannot nest .TEST");
     
   data->intest     = true;
-  data->resumepc   = opd->a09->pc;
+  data->resumepc   = a09->pc;
   opd->value.value = data->testpc;
   
-  if (!ftest_org(fmt,opd))
+  if (!ftest_org(a09,opd))
     return false;
     
-  message(opd->a09,MSG_DEBUG,"test resume=%04X new=%04X",data->resumepc,data->testpc);
+  message(a09,MSG_DEBUG,"test resume=%04X new=%04X",data->resumepc,data->testpc);
   
   if (opd->pass == 2)
   {
@@ -1718,26 +1714,26 @@ static bool ftest__test(struct format *fmt,struct opcdata *opd)
     
     struct unittest *new = realloc(data->units,(data->nunits + 1) * sizeof(struct unittest));
     if (new == NULL)
-      return message(opd->a09,MSG_ERROR,"E0046: out of memory");
+      return message(a09,MSG_ERROR,"E0046: out of memory");
     data->units                         = new;
-    data->units[data->nunits].addr      = opd->a09->pc;
-    data->units[data->nunits].filename  = opd->a09->infile;
-    data->units[data->nunits].line      = opd->a09->lnum;
+    data->units[data->nunits].addr      = a09->pc;
+    data->units[data->nunits].filename  = a09->infile;
+    data->units[data->nunits].line      = a09->lnum;
     data->units[data->nunits].tron = false;
     
     c = skip_space(opd->buffer);
     if ((c == '"') || (c == '\''))
     {
-      if (!collect_esc_string(opd->a09,&data->units[data->nunits].name,opd->buffer,c))
+      if (!collect_esc_string(a09,&data->units[data->nunits].name,opd->buffer,c))
         return false;
     }
     else if (isEOL(c))
     {
-      memcpy(data->units[data->nunits].name.buf,opd->a09->label.text,opd->a09->label.len);
-      data->units[data->nunits].name.widx = opd->a09->label.len;
+      memcpy(data->units[data->nunits].name.buf,a09->label.text,a09->label.len);
+      data->units[data->nunits].name.widx = a09->label.len;
     }
     else
-      return message(opd->a09,MSG_ERROR,"E0060: syntax error");
+      return message(a09,MSG_ERROR,"E0060: syntax error");
       
     data->nunits++;
   }
@@ -1758,29 +1754,28 @@ static bool ft_timingp(struct buffer *buffer)
 
 /**************************************************************************/
 
-static bool ftest__tron(struct format *fmt,struct opcdata *opd)
+static bool ftest__tron(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct testdata *data = opd->a09->tests;
+    struct testdata *data = a09->tests;
     
     if (ft_timingp(opd->buffer))
     {
       struct vmcode *new;
-      struct Assert *Assert = get_Assert(opd->a09,data,opd->a09->pc);
+      struct Assert *Assert = get_Assert(a09,data,a09->pc);
       
       if (Assert == NULL)
         return false;
       new = new_program(Assert);
       if (new == NULL)
-        return message(opd->a09,MSG_ERROR,"E0046: out of memory");
+        return message(a09,MSG_ERROR,"E0046: out of memory");
         
       if (data->nunits == 0)
       {
@@ -1788,8 +1783,8 @@ static bool ftest__tron(struct format *fmt,struct opcdata *opd)
                   new->tag,
                   sizeof(new->tag),
                   "%s:%zu",
-                  opd->a09->infile,
-                  opd->a09->lnum
+                  a09->infile,
+                  a09->lnum
                 );
       }
       else
@@ -1800,15 +1795,15 @@ static bool ftest__tron(struct format *fmt,struct opcdata *opd)
                   "%.*s:%zu",
                   (int)data->units[data->nunits-1].name.widx,
                   data->units[data->nunits-1].name.buf,
-                  opd->a09->lnum
+                  a09->lnum
                 );
       }
       
-      new->line                      = opd->a09->lnum;
+      new->line                      = a09->lnum;
       new->prog[0]                   = VM_TIMEON;
       new->prog[1]                   = VM_TRUE;
       new->prog[2]                   = VM_EXIT;
-      data->prot[opd->a09->pc].check = true;
+      data->prot[a09->pc].check = true;
       data->timing                   = true;
     }
     else
@@ -1820,29 +1815,28 @@ static bool ftest__tron(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool ftest__troff(struct format *fmt,struct opcdata *opd)
+static bool ftest__troff(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct testdata *data = opd->a09->tests;
+    struct testdata *data = a09->tests;
     
     if (data->timing || ft_timingp(opd->buffer))
     {
       struct vmcode *new;
-      struct Assert *Assert = get_Assert(opd->a09,data,opd->a09->pc);
+      struct Assert *Assert = get_Assert(a09,data,a09->pc);
       if (Assert == NULL)
         return false;
         
       new = new_program(Assert);
       if (new == NULL)
-        return message(opd->a09,MSG_ERROR,"E0046: out of memory");
+        return message(a09,MSG_ERROR,"E0046: out of memory");
         
       if (data->nunits == 0)
       {
@@ -1850,8 +1844,8 @@ static bool ftest__troff(struct format *fmt,struct opcdata *opd)
                   new->tag,
                   sizeof(new->tag),
                   "%s:%zu",
-                  opd->a09->infile,
-                  opd->a09->lnum
+                  a09->infile,
+                  a09->lnum
                 );
       }
       else
@@ -1862,15 +1856,15 @@ static bool ftest__troff(struct format *fmt,struct opcdata *opd)
                   "%.*s:%zu",
                   (int)data->units[data->nunits-1].name.widx,
                   data->units[data->nunits-1].name.buf,
-                  opd->a09->lnum
+                  a09->lnum
                 );
       }
       
-      new->line                      = opd->a09->lnum;
+      new->line                      = a09->lnum;
       new->prog[0]                   = VM_TIMEOFF;
       new->prog[1]                   = VM_TRUE;
       new->prog[2]                   = VM_EXIT;
-      data->prot[opd->a09->pc].check = true;
+      data->prot[a09->pc].check = true;
     }
     else
       data->tron = false;
@@ -1881,20 +1875,19 @@ static bool ftest__troff(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool ftest__Assert(struct format *fmt,struct opcdata *opd)
+static bool ftest__Assert(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   if (opd->pass == 2)
   {
-    struct testdata    *data       = opd->a09->tests;
-    data->prot[opd->a09->pc].check = true;
-    struct Assert *Assert          = get_Assert(opd->a09,data,opd->a09->pc);
+    struct testdata    *data       = a09->tests;
+    data->prot[a09->pc].check = true;
+    struct Assert *Assert          = get_Assert(a09,data,a09->pc);
     
     if (Assert == NULL)
       return false;
@@ -1908,14 +1901,14 @@ static bool ftest__Assert(struct format *fmt,struct opcdata *opd)
       ; last non-local label as the "name".
       ;------------------------------------------------------------------*/
       
-      memcpy(name.buf,opd->a09->label.text,opd->a09->label.len);
-      name.widx = opd->a09->label.len;
-      if (!ft_compile(opd->a09,&name,data,Assert,opd->buffer,opd->pass))
+      memcpy(name.buf,a09->label.text,a09->label.len);
+      name.widx = a09->label.len;
+      if (!ft_compile(a09,&name,data,Assert,opd->buffer,opd->pass))
         return false;
     }
     else
     {
-      if (!ft_compile(opd->a09,&data->units[data->nunits-1].name,data,Assert,opd->buffer,opd->pass))
+      if (!ft_compile(a09,&data->units[data->nunits-1].name,data,Assert,opd->buffer,opd->pass))
         return false;
     }
   }
@@ -1925,26 +1918,25 @@ static bool ftest__Assert(struct format *fmt,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool ftest__endtst(struct format *fmt,struct opcdata *opd)
+static bool ftest__endtst(struct a09 *a09,struct opcdata *opd)
 {
-  (void)fmt;
-  assert(opd             != NULL);
-  assert(opd->a09        != NULL);
-  assert(opd->a09->tests != NULL);
-  assert(opd->a09->runtests);
+  assert(a09        != NULL);
+  assert(a09->tests != NULL);
+  assert(a09->runtests);
+  assert(opd        != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
-  struct testdata *test = opd->a09->tests;
+  struct testdata *test = a09->tests;
   
   if (!test->intest)
-    return message(opd->a09,MSG_ERROR,"E0079: no matching .TEST");
+    return message(a09,MSG_ERROR,"E0079: no matching .TEST");
     
-  test->testpc     = opd->a09->pc;
+  test->testpc     = a09->pc;
   opd->value.value = test->resumepc;
   
-  if (!ftest_org(fmt,opd))
+  if (!ftest_org(a09,opd))
     return false;
-  message(opd->a09,MSG_DEBUG,"endtst pc=%04X",opd->a09->pc);
+  message(a09,MSG_DEBUG,"endtst pc=%04X",a09->pc);
   
   test->intest = false;
   return true;
