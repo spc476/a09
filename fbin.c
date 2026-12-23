@@ -100,6 +100,26 @@ static bool fbin_rmb(struct format *format,struct opcdata *opd)
 
 /**************************************************************************/
 
+static bool fbin_pass_end(struct format *format,struct a09 *a09,int pass)
+{
+  (void)format;
+  assert(a09 != NULL);
+  assert((pass == 1) || (pass == 2));
+
+  if (pass == 2)
+  {
+    long len = ftell(a09->out);
+    if (len == -1)
+      return message(a09,MSG_ERROR,"E0042: %s: '%s'",a09->infile,strerror(errno));
+    if (len > 65536L)
+      return message(a09,MSG_ERROR,"E0055: object size too large");
+  }
+  
+  return true;
+}
+
+/**************************************************************************/
+
 bool format_bin_init(struct a09 *a09)
 {
   static struct format const callbacks =
@@ -107,7 +127,7 @@ bool format_bin_init(struct a09 *a09)
     .backend    = BACKEND_BIN,
     .cmdline    = fdefault_cmdline,
     .pass_start = set_ieee,
-    .pass_end   = fdefault_pass,
+    .pass_end   = fbin_pass_end,
     .write      = fdefault_write,
     .opt        = fdefault__opt,
     .dp         = fdefault,

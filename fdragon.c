@@ -101,8 +101,9 @@ static bool fdragon_pass_end(struct format *fmt,struct a09 *a09,int pass)
       
     assert(len >= 9);
     len    -= 9; /* remove header length */
-    if (len > 65527L)
-      return message(a09,MSG_ERROR,"E0112: length exceeds memory space");
+    message(a09,MSG_DEBUG,"len=%ld",len);
+    if (len > 65536L)
+      return message(a09,MSG_ERROR,"E0055: object size too large");
       
     hdr[0] = 0x55;
     hdr[1] = 0x02;

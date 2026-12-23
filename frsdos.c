@@ -45,6 +45,7 @@ struct format_rsdos
   char     *name;
   long      section_hdr;
   long      section_start;
+  long      totalbytes;
   uint16_t  entry;
   uint16_t  line;
   uint16_t  strspace;
@@ -90,8 +91,12 @@ static bool update_section_size(struct format_rsdos *format,struct opcdata *opd)
       return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
     return true;
   }
-  if (size > UINT16_MAX)
-    return message(opd->a09,MSG_ERROR,"E0055: object size too large");
+  if (opd->pass == 2)
+  {
+    format->totalbytes += size;
+    if (format->totalbytes > 65536L)
+      return message(opd->a09,MSG_ERROR,"E0055: object size too large");
+  }
   if (fseek(opd->a09->out,format->section_hdr + 1,SEEK_SET) == -1)
     return message(opd->a09,MSG_ERROR,"E0038: %s",strerror(errno));
   datasize[0] = size >> 8;
@@ -537,6 +542,7 @@ bool format_rsdos_init(struct a09 *a09)
     data->name          = NULL;
     data->section_hdr   = 0;
     data->section_start = 0;
+    data->totalbytes    = 0;
     data->entry         = 65535u;
     data->line          = 10;
     data->strspace      = 200;
