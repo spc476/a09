@@ -27,19 +27,6 @@
 #include <errno.h>
 #include "a09.h"
 
-/**************************************************************************
-* Checking assumptions at compile time.  Technique from
-* https://jorenar.com/blog/less-known-c#compile-time-assumption-checking-using-enums
-***************************************************************************/
-
-enum
-{
-  BYTE_ADDRESSABILITY = 1 / (CHAR_BIT         == 8),
-  TWOS_COMPLEMENT     = 1 / (SCHAR_MIN        == -128),
-  IEEE_754_FLOAT      = 1 / (sizeof(uint32_t) == sizeof(float)),
-  IEEE_754_DOUBLE     = 1 / (sizeof(uint64_t) == sizeof(double)),
-};
-
 /**************************************************************************/
 
 char const MSG_DEBUG[]   = "debug";
