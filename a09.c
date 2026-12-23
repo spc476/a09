@@ -955,8 +955,7 @@ static bool notest(struct a09 *a09,char const *list,char opt)
 
 static int usage(char const *prog)
 {
-  fprintf(
-           stdout,
+  printf(
            "usage: %s [options] [file]\n"
            OC "D define\tdefine value\n"
            OC "I dir\t\tadd directory for include files\n"
