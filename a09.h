@@ -213,8 +213,8 @@ struct a09
   bool              fail_warn;
   bool              warning;
   bool              exaddr;
-  unsigned char     nowarn[32 / CHAR_BIT];
-  unsigned char     notest[1024 / CHAR_BIT];
+  unsigned char     nowarn[(30 / CHAR_BIT) + 1];
+  unsigned char     notest[(1024 / CHAR_BIT) + 1];
 };
 
 struct symbol
