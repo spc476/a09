@@ -1333,6 +1333,7 @@ int main(int argc,char *argv[])
     .includes        = NULL,
     .ndeps           = 0,
     .nincs           = 0,
+    .totalbytes      = 0,
     .in              = NULL,
     .out             = NULL,
     .list            = NULL,

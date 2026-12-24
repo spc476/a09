@@ -68,7 +68,6 @@ options         starting line #
 
 struct format_basic
 {
-  size_t   totalbytes;
   int      idx;
   uint16_t cline;
   uint16_t dline;
@@ -103,8 +102,8 @@ static bool write_byte(struct a09 *a09,FILE *out,struct format_basic *basic,unsi
   assert(out   != NULL);
   assert(basic != NULL);
   
-  basic->totalbytes++;
-  if (basic->totalbytes > 65536uL)
+  a09->totalbytes++;
+  if (a09->totalbytes > 65536uL)
     return message(a09,MSG_ERROR,"E0055: object size too large");
     
   int len = snprintf(&basic->buffer[basic->idx],sizeof(basic->buffer) - basic->idx,"%u,",byte);
@@ -481,7 +480,6 @@ bool format_basic_init(struct a09 *a09)
   struct format_basic *basic = malloc(sizeof(struct format_basic));
   if (basic != NULL)
   {
-    basic->totalbytes = 0;
     basic->idx        = 0;
     basic->cline      = 64000u; /* no defined line number */
     basic->dline      = 10;

@@ -194,6 +194,7 @@ struct a09
   char            **includes;
   size_t            ndeps;
   size_t            nincs;
+  size_t            totalbytes;
   FILE             *in;
   FILE             *out;
   FILE             *list;

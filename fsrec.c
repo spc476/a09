@@ -30,7 +30,6 @@
 struct format_srec
 {
   char const    *S0file;
-  size_t         totalbytes;
   uint16_t       addr;
   uint16_t       exec;
   size_t         recsize;
@@ -168,8 +167,8 @@ static bool fsrec_pass_start(struct a09 *a09,int pass)
       {
         size_t bytes = fread(format->buffer,1,format->recsize,fp);
         size_t max   = bytes < format->recsize ? bytes : format->recsize;
-        format->totalbytes += max;
-        if (format->totalbytes > 65536uL)
+        a09->totalbytes += max;
+        if (a09->totalbytes > 65536uL)
           return message(a09,MSG_ERROR,"E0055: object size too large");
         write_record(a09->out,'0',0,format->buffer,max);
         fclose(fp);
@@ -197,8 +196,8 @@ static bool fsrec_pass_end(struct a09 *a09,int pass)
     
     if (!format->endf)
     {
-      format->totalbytes += format->idx;
-      if (format->totalbytes > 65536uL)
+      a09->totalbytes += format->idx;
+      if (a09->totalbytes > 65536uL)
         return message(a09,MSG_ERROR,"E0055: object size too large");
       if (format->idx > 0)
         write_record(a09->out,'1',format->addr,format->buffer,format->idx);
@@ -228,8 +227,8 @@ static bool fsrec_end(struct a09 *a09,struct opcdata *opd)
       
     if (format->idx > 0)
     {
-      format->totalbytes += format->idx;
-      if (format->totalbytes > 65536uL)
+      a09->totalbytes += format->idx;
+      if (a09->totalbytes > 65536uL)
         return message(a09,MSG_ERROR,"E0055: object size too large");
       write_record(a09->out,'1',format->addr,format->buffer,format->idx);
     }
@@ -259,8 +258,8 @@ static bool fsrec_org(struct a09 *a09,struct opcdata *opd)
     
     if (format->idx > 0)
     {
-      format->totalbytes += format->idx;
-      if (format->totalbytes > 65536uL)
+      a09->totalbytes += format->idx;
+      if (a09->totalbytes > 65536uL)
         return message(a09,MSG_ERROR,"E0055: object size too large");
       write_record(a09->out,'1',format->addr,format->buffer,format->idx);
       format->idx = 0;
@@ -296,8 +295,8 @@ static bool write_data(
   {
     if (data->idx == data->recsize)
     {
-      data->totalbytes += data->recsize;
-      if (data->totalbytes > 65536uL)
+      a09->totalbytes += data->recsize;
+      if (a09->totalbytes > 65536uL)
         return message(a09,MSG_ERROR,"E0055: object size too large");
       write_record(out,'1',data->addr,data->buffer,data->recsize);
       data->addr += data->recsize;
@@ -344,8 +343,8 @@ static bool fsrec_align(struct a09 *a09,struct opcdata *opd)
       {
         if (format->idx == format->recsize)
         {
-          format->totalbytes += format->recsize;
-          if (format->totalbytes > 65536uL)
+          a09->totalbytes += format->recsize;
+          if (a09->totalbytes > 65536uL)
             return message(a09,MSG_ERROR,"E0055: object size too large");
           write_record(a09->out,'1',format->addr,format->buffer,format->recsize);
           format->addr += format->recsize;
@@ -358,8 +357,8 @@ static bool fsrec_align(struct a09 *a09,struct opcdata *opd)
     {
       if (format->idx > 0)
       {
-        format->totalbytes += format->idx;
-        if (format->totalbytes > 65536uL)
+        a09->totalbytes += format->idx;
+        if (a09->totalbytes > 65536uL)
           return message(a09,MSG_ERROR,"E0055: object size too large");
         write_record(a09->out,'1',format->addr,format->buffer,format->idx);
       }
@@ -394,8 +393,8 @@ static bool fsrec_rmb(struct a09 *a09,struct opcdata *opd)
       {
         if (format->idx == format->recsize)
         {
-          format->totalbytes += format->recsize;
-          if (format->totalbytes > 65536uL)
+          a09->totalbytes += format->recsize;
+          if (a09->totalbytes > 65536uL)
             return message(a09,MSG_ERROR,"E0055: object size too large");
           write_record(a09->out,'1',format->addr,format->buffer,format->recsize);
           format->addr += format->recsize;
@@ -408,8 +407,8 @@ static bool fsrec_rmb(struct a09 *a09,struct opcdata *opd)
     {
       if (format->idx > 0)
       {
-        format->totalbytes += format->idx;
-        if (format->totalbytes > 65536uL)
+        a09->totalbytes += format->idx;
+        if (a09->totalbytes > 65536uL)
           return message(a09,MSG_ERROR,"E0055: object size too large");
         write_record(a09->out,'1',format->addr,format->buffer,format->idx);
       }
@@ -456,7 +455,6 @@ bool format_srec_init(struct a09 *a09)
   if (data != NULL)
   {
     data->S0file     = NULL;
-    data->totalbytes = 0;
     data->addr       = 0;
     data->exec       = 0;
     data->recsize    = 34;

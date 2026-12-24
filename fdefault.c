@@ -69,6 +69,10 @@ bool fdefault_write(
   assert(buffer    != NULL);
   (void)instruction;
   
+  a09->totalbytes += len;
+  if (a09->totalbytes > 65536uL)
+    return message(a09,MSG_ERROR,"E0055: object size too large");
+  
   if (fwrite(buffer,1,len,a09->out) != len)
   {
     if (ferror(a09->out))
