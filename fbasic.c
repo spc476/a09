@@ -354,9 +354,9 @@ static bool fbasic_end(struct a09 *a09,struct opcdata *opd)
         "%u CLEAR%u,%u:FORA=%uTO%u:READB:POKEA,B:NEXT",
         basic->cline,
         basic->strspace,
-        basic->staddr - 1,
+        (basic->staddr - 1) & 0xFFFF,
         basic->staddr,
-        a09->pc - 1
+        (a09->pc - 1) & 0xFFFF
     );
     
     if (basic->usr != 0)

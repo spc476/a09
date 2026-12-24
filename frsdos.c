@@ -254,7 +254,7 @@ static bool frsdos_end(struct a09 *a09,struct opcdata *opd)
           "%u CLEAR%u,%u:LOADM\"%s\"",
           format->line,
           format->strspace,
-          format->entry - 1,
+          (format->entry - 1) & 0xFFFF,
           format->basicf
       );
       assert(idx < sizeof(buffer));
