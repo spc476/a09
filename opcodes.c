@@ -1239,7 +1239,10 @@ static bool pseudo_setdp(struct a09 *a09,struct opcdata *opd)
   
   if (!expr(&opd->value,a09,opd->buffer,opd->pass))
     return false;
-  a09->dp = value_lsb(a09,opd->value.value,opd->pass);
+  if (opd->value.value >= 256)
+    a09->dp = opd->value.value >> 8;
+  else
+    a09->dp = opd->value.value;
   return a09->format.setdp(a09,opd);
 }
 
