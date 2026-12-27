@@ -135,9 +135,9 @@ bool freal__ieee(struct a09 *a09,struct opcdata *opd)
 
 static bool freal_40b(struct a09 *a09,struct opcdata *opd,int bias)
 {
-  assert(a09          != NULL);
-  assert(opd          != NULL);
-  assert(opd->buffer  != NULL);
+  assert(a09         != NULL);
+  assert(opd         != NULL);
+  assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   assert((bias == 128) || (bias == 129));
   
@@ -205,9 +205,9 @@ static bool freal_40b(struct a09 *a09,struct opcdata *opd,int bias)
 
 bool freal__msfp(struct a09 *a09,struct opcdata *opd)
 {
-  assert(a09          != NULL);
-  assert(opd          != NULL);
-  assert(opd->buffer  != NULL);
+  assert(a09         != NULL);
+  assert(opd         != NULL);
+  assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   return freal_40b(a09,opd,129);
@@ -217,9 +217,9 @@ bool freal__msfp(struct a09 *a09,struct opcdata *opd)
 
 bool freal__lbfp(struct a09 *a09,struct opcdata *opd)
 {
-  assert(a09          != NULL);
-  assert(opd          != NULL);
-  assert(opd->buffer  != NULL);
+  assert(a09         != NULL);
+  assert(opd         != NULL);
+  assert(opd->buffer != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   return freal_40b(a09,opd,128);
