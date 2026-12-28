@@ -52,7 +52,6 @@ struct format_rsdos
   uint16_t  usr;
   uint16_t  defusr[10];
   bool      endf;
-  bool      org;
   bool      exec;
 };
 
@@ -122,9 +121,6 @@ static bool block_zero_write(
   
   if (opd->pass == 2)
   {
-    if (!format->org)
-      return message(a09,MSG_ERROR,"E0057: ORG directive missing");
-      
     /*----------------------------------------------------------------------
     ; If the alignment is less than the RSDOS program header size, then just
     ; pad out the current code segment with 0.  Otherwise, end the current
@@ -165,6 +161,170 @@ static bool block_zero_write(
 
 /**************************************************************************/
 
+static bool frsdos_cmdline(struct a09 *a09,struct arg *arg,char c)
+{
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(arg                 != NULL);
+  assert(c                   != '\0');
+  
+  struct format_rsdos *format = a09->format.data;
+  
+  switch(c)
+  {
+    case 'B':
+         if ((format->name = arg_arg(arg)) == NULL)
+         {
+           fprintf(stderr,OPT "B: missing file name\n");
+           return false;
+         }
+         break;
+         
+    case 'E':
+         format->exec = true;
+         break;
+         
+    case 'L':
+         if (!arg_uint16_t(&format->line,arg,0,63999u))
+         {
+           fprintf(stderr,OPT "L: line number must be between 1 and 63999\n");
+           return false;
+         }
+         break;
+         
+    case 'N':
+         if ((format->basicf = arg_arg(arg)) == NULL)
+         {
+           fprintf(stderr,OPT "N: missing file name\n");
+           return false;
+         }
+         break;
+         
+    case 'P':
+         if (!arg_uint16_t(&format->strspace,arg,0,22*1024))
+         {
+           fprintf(stderr,OPT "P: string space must be between 0 and 22528\n");
+           return false;
+         }
+         break;
+         
+    default:
+         return false;
+  }
+  
+  return true;
+}
+
+/**************************************************************************/
+
+static bool frsdos_pass_start(struct a09 *a09,int pass)
+{
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert((pass == 1) || (pass == 2));
+  
+  set_msfp(a09,pass);
+  
+  if (pass == 2)
+  {
+    unsigned char        hdr[5] = {0};
+    struct format_rsdos *format = a09->format.data;
+    format->section_hdr         = ftell(a09->out);
+    
+    if (format->section_hdr == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
+    if (fwrite(hdr,1,sizeof(hdr),a09->out) != sizeof(hdr))
+    {
+      if (ferror(a09->out))
+        return message(a09,MSG_ERROR,"E0040: failed writing object file");
+      else
+        return message(a09,MSG_ERROR,"E0041: truncated output to object file");
+    }
+    format->section_start = ftell(a09->out);
+    if (format->section_start == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
+  }
+  
+  return true;
+}
+
+/**************************************************************************/
+    
+static bool frsdos__opt(struct a09 *a09,struct opcdata *opd,label *be)
+{
+  assert(a09              != NULL);
+  assert(a09->format.data != NULL);
+  assert(opd              != NULL);
+  assert(be               != NULL);
+  assert((opd->pass == 1) || (opd->pass == 2));
+  
+  struct format_rsdos *format = a09->format.data;
+  struct value         val;
+  
+  if ((be->len != 5) && (memcmp(be->text,"BASIC",5) != 0))
+    return true;
+    
+  if (opd->pass == 2)
+  {
+    label tmp;
+    char  c = skip_space(opd->buffer);
+    read_label(opd->buffer,&tmp,c);
+    upper_label(&tmp);
+    
+    if ((tmp.len == 3) && (memcmp(tmp.text,"USR",3) == 0))
+    {
+      if (!expr(&val,a09,opd->buffer,opd->pass))
+        return false;
+      format->usr = val.value;
+    }
+    
+    else if ((tmp.len == 7) && (memcmp(tmp.text,"DEFUSR",6) == 0))
+    {
+      if (!isdigit(tmp.text[6]))
+        return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+      if (!expr(&val,a09,opd->buffer,opd->pass))
+        return false;
+      format->defusr[(size_t)(tmp.text[6] - '0')] = val.value;
+    }
+    
+    else if ((tmp.len == 8) && (memcmp(tmp.text,"STRSPACE",8) == 0))
+    {
+      if (!expr(&val,a09,opd->buffer,opd->pass))
+        return false;
+      format->strspace = val.value;
+    }
+    
+    else if ((tmp.len == 4) && (memcmp(tmp.text,"LINE",4) == 0))
+    {
+      if (!expr(&val,a09,opd->buffer,opd->pass))
+        return false;
+      format->line = val.value;
+    }
+    
+    else if ((tmp.len == 4) && (memcmp(tmp.text,"INCR",4) == 0))
+      return true;
+      
+    else if ((tmp.len == 4) && (memcmp(tmp.text,"CODE",4) == 0))
+    {
+      if (!expr(&val,a09,opd->buffer,opd->pass))
+        return false;
+      format->line = val.value;
+    }
+    
+    else if ((tmp.len == 4) && (memcmp(tmp.text,"EXEC",4) == 0))
+      format->exec = true;
+      
+    else
+      return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
+  }
+  
+  return true;
+}
+
+/**************************************************************************/
+
 static bool frsdos_align(struct a09 *a09,struct opcdata *opd)
 {
   assert(a09                 != NULL);
@@ -190,9 +350,6 @@ static bool frsdos_end(struct a09 *a09,struct opcdata *opd)
     struct format_rsdos *format = a09->format.data;
     unsigned char        hdr[5];
     
-    if (!format->org)
-      return message(a09,MSG_ERROR,"E0057: ORG directive missing");
-      
     if (format->endf)
       return message(a09,MSG_ERROR,"E0056: END section already written");
       
@@ -312,8 +469,6 @@ static bool frsdos_org(struct a09 *a09,struct opcdata *opd)
     long                 pos;
     unsigned char        hdr[5];
     
-    format->org = true;
-    
     if (opd->value.value < format->entry)
       format->entry = opd->value.value;
       
@@ -357,162 +512,15 @@ static bool frsdos_rmb(struct a09 *a09,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool frsdos_write(struct a09 *a09,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
-{
-  assert(a09                 != NULL);
-  assert(a09->format.data    != NULL);
-  assert(a09->format.backend == BACKEND_RSDOS);
-  assert(opd                 != NULL);
-  assert(opd->pass           == 2);
-  assert(buffer              != NULL);
-  
-  struct format_rsdos *format = a09->format.data;
-  if (!format->org)
-    return message(a09,MSG_ERROR,"E0057: ORG directive missing");
-  return fdefault_write(a09,opd,buffer,len,instruction);
-}
-
-/**************************************************************************/
-
-static bool frsdos_cmdline(struct a09 *a09,struct arg *arg,char c)
-{
-  assert(a09                 != NULL);
-  assert(a09->format.data    != NULL);
-  assert(a09->format.backend == BACKEND_RSDOS);
-  assert(arg                 != NULL);
-  assert(c                   != '\0');
-  
-  struct format_rsdos *format = a09->format.data;
-  
-  switch(c)
-  {
-    case 'B':
-         if ((format->name = arg_arg(arg)) == NULL)
-         {
-           fprintf(stderr,OPT "B: missing file name\n");
-           return false;
-         }
-         break;
-         
-    case 'E':
-         format->exec = true;
-         break;
-         
-    case 'L':
-         if (!arg_uint16_t(&format->line,arg,0,63999u))
-         {
-           fprintf(stderr,OPT "L: line number must be between 1 and 63999\n");
-           return false;
-         }
-         break;
-         
-    case 'N':
-         if ((format->basicf = arg_arg(arg)) == NULL)
-         {
-           fprintf(stderr,OPT "N: missing file name\n");
-           return false;
-         }
-         break;
-         
-    case 'P':
-         if (!arg_uint16_t(&format->strspace,arg,0,22*1024))
-         {
-           fprintf(stderr,OPT "P: string space must be between 0 and 22528\n");
-           return false;
-         }
-         break;
-         
-    default:
-         return false;
-  }
-  
-  return true;
-}
-
-/**************************************************************************/
-
-static bool frsdos__opt(struct a09 *a09,struct opcdata *opd,label *be)
-{
-  assert(a09              != NULL);
-  assert(a09->format.data != NULL);
-  assert(opd              != NULL);
-  assert(be               != NULL);
-  assert((opd->pass == 1) || (opd->pass == 2));
-  
-  struct format_rsdos *format = a09->format.data;
-  struct value         val;
-  
-  if ((be->len != 5) && (memcmp(be->text,"BASIC",5) != 0))
-    return true;
-    
-  if (opd->pass == 2)
-  {
-    label tmp;
-    char  c = skip_space(opd->buffer);
-    read_label(opd->buffer,&tmp,c);
-    upper_label(&tmp);
-    
-    if ((tmp.len == 3) && (memcmp(tmp.text,"USR",3) == 0))
-    {
-      if (!expr(&val,a09,opd->buffer,opd->pass))
-        return false;
-      format->usr = val.value;
-    }
-    
-    else if ((tmp.len == 7) && (memcmp(tmp.text,"DEFUSR",6) == 0))
-    {
-      if (!isdigit(tmp.text[6]))
-        return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
-      if (!expr(&val,a09,opd->buffer,opd->pass))
-        return false;
-      format->defusr[(size_t)(tmp.text[6] - '0')] = val.value;
-    }
-    
-    else if ((tmp.len == 8) && (memcmp(tmp.text,"STRSPACE",8) == 0))
-    {
-      if (!expr(&val,a09,opd->buffer,opd->pass))
-        return false;
-      format->strspace = val.value;
-    }
-    
-    else if ((tmp.len == 4) && (memcmp(tmp.text,"LINE",4) == 0))
-    {
-      if (!expr(&val,a09,opd->buffer,opd->pass))
-        return false;
-      format->line = val.value;
-    }
-    
-    else if ((tmp.len == 4) && (memcmp(tmp.text,"INCR",4) == 0))
-      return true;
-      
-    else if ((tmp.len == 4) && (memcmp(tmp.text,"CODE",4) == 0))
-    {
-      if (!expr(&val,a09,opd->buffer,opd->pass))
-        return false;
-      format->line = val.value;
-    }
-    
-    else if ((tmp.len == 4) && (memcmp(tmp.text,"EXEC",4) == 0))
-      format->exec = true;
-      
-    else
-      return message(a09,MSG_ERROR,"E0087: option '%.*s' not supported",tmp.len,tmp.text);
-  }
-  
-  return true;
-}
-
-/**************************************************************************/
-
 bool format_rsdos_init(struct a09 *a09)
 {
   static struct format const callbacks =
   {
     .backend    = BACKEND_RSDOS,
     .cmdline    = frsdos_cmdline,
-    .pass_start = set_msfp,
+    .pass_start = frsdos_pass_start,
     .pass_end   = fdefault_pass,
-    .write      = frsdos_write,
+    .write      = fdefault_write,
     .opt        = frsdos__opt,
     .dp         = fdefault,
     .code       = fdefault,
@@ -546,7 +554,6 @@ bool format_rsdos_init(struct a09 *a09)
     data->staddr        = 0;
     data->usr           = 0;
     data->endf          = false;
-    data->org           = false;
     data->exec          = false;
     a09->format         = callbacks;
     a09->format.data    = data;
