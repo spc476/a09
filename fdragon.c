@@ -53,7 +53,6 @@ struct format_dragon
 {
   uint16_t load;
   uint16_t exec;
-  bool     org;
 };
 
 /**************************************************************************/
@@ -174,16 +173,19 @@ static bool fdragon_org(struct a09 *a09,struct opcdata *opd)
   if (opd->pass == 2)
   {
     struct format_dragon *dragon = a09->format.data;
-    if (dragon->org)
+    long                  size   = ftell(a09->out);
+    
+    if (size == -1)
+      return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
+    
+    size -= 9;
+    if (size == 0)
+      dragon->load = opd->value.value;
+    else
     {
       long int delta = opd->value.value - a09->pc;
       if (fseek(a09->out,delta,SEEK_CUR) == -1)
         return message(a09,MSG_ERROR,"E0038: %s",strerror(errno));
-    }
-    else
-    {
-      dragon->load = opd->value.value;
-      dragon->org  = true;
     }
   }
   
@@ -213,23 +215,6 @@ static bool fdragon_rmb(struct a09 *a09,struct opcdata *opd)
 
 /**************************************************************************/
 
-static bool fdragon_write(struct a09 *a09,struct opcdata *opd,void const *buffer,size_t len,bool instruction)
-{
-  assert(a09                 != NULL);
-  assert(a09->format.data    != NULL);
-  assert(a09->format.backend == BACKEND_DRAGON);
-  assert(opd                 != NULL);
-  assert(opd->pass           == 2);
-  assert(buffer              != NULL);
-  
-  struct format_dragon *format = a09->format.data;
-  if (!format->org)
-    return message(a09,MSG_ERROR,"E0057: ORG directive missing");
-  return fdefault_write(a09,opd,buffer,len,instruction);
-}
-
-/**************************************************************************/
-
 bool format_dragon_init(struct a09 *a09)
 {
   static struct format const callbacks =
@@ -238,7 +223,7 @@ bool format_dragon_init(struct a09 *a09)
     .cmdline    = fdefault_cmdline,
     .pass_start = fdragon_pass_start,
     .pass_end   = fdragon_pass_end,
-    .write      = fdragon_write,
+    .write      = fdefault_write,
     .opt        = fdefault__opt,
     .dp         = fdefault,
     .code       = fdefault,
@@ -264,7 +249,6 @@ bool format_dragon_init(struct a09 *a09)
   {
     data->load       = 0;
     data->exec       = 0;
-    data->org        = false;
     a09->format      = callbacks;
     a09->format.data = data;
     
