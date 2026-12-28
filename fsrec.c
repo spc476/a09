@@ -154,7 +154,7 @@ static bool fsrec_pass_start(struct a09 *a09,int pass)
   assert(a09->format.backend == BACKEND_SREC);
   assert((pass == 1) || (pass == 2));
   
-  set_ieee(a09,pass);
+  set_ieee(a09);
   
   if (pass == 2)
   {

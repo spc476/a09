@@ -225,7 +225,7 @@ static bool frsdos_pass_start(struct a09 *a09,int pass)
   assert(a09->format.backend == BACKEND_RSDOS);
   assert((pass == 1) || (pass == 2));
   
-  set_msfp(a09,pass);
+  set_msfp(a09);
   
   if (pass == 2)
   {

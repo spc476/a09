@@ -2021,11 +2021,11 @@ static bool pseudo__opt(struct a09 *a09,struct opcdata *opd)
     read_label(opd->buffer,&tmp,c);
     upper_label(&tmp);
     if ((tmp.len == 4) && (memcmp(tmp.text,"IEEE",4) == 0))
-      set_ieee(a09,opd->pass);
+      set_ieee(a09);
     else if ((tmp.len == 4) && (memcmp(tmp.text,"MSFP",4) == 0))
-      set_msfp(a09,opd->pass);
+      set_msfp(a09);
     else if ((tmp.len == 4) && (memcmp(tmp.text,"LBFP",4) == 0))
-      set_lbfp(a09,opd->pass);
+      set_lbfp(a09);
     else
       return message(a09,MSG_ERROR,"E0098: Real format '%.*s' not supported",(int)tmp.len,tmp.text);
       

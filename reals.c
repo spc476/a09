@@ -227,10 +227,9 @@ bool freal__lbfp(struct a09 *a09,struct opcdata *opd)
 
 /**************************************************************************/
 
-bool set_ieee(struct a09 *a09,int pass)
+bool set_ieee(struct a09 *a09)
 {
   assert(a09 != NULL);
-  (void)pass;
   
   a09->format.Float = freal__ieee;
   symbol_find(a09,&(label){ .text = "__IEEE_754__" , .len = 12})->value = 1;
@@ -241,10 +240,9 @@ bool set_ieee(struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-bool set_msfp(struct a09 *a09,int pass)
+bool set_msfp(struct a09 *a09)
 {
   assert(a09 != NULL);
-  (void)pass;
   
   a09->format.Float = freal__msfp;
   symbol_find(a09,&(label){ .text = "__IEEE_754__" , .len = 12})->value = 0;
@@ -255,10 +253,9 @@ bool set_msfp(struct a09 *a09,int pass)
 
 /**************************************************************************/
 
-bool set_lbfp(struct a09 *a09,int pass)
+bool set_lbfp(struct a09 *a09)
 {
   assert(a09 != NULL);
-  (void)pass;
   
   a09->format.Float = freal__lbfp;
   symbol_find(a09,&(label){ .text = "__IEEE_754__" , .len = 12})->value = 0;

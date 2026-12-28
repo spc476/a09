@@ -98,6 +98,15 @@ static bool fbin_rmb(struct a09 *a09,struct opcdata *opd)
 
 /**************************************************************************/
 
+static bool fbin_pass_start(struct a09 *a09,int pass)
+{
+  assert(a09 != NULL);
+  (void)pass;
+  return set_ieee(a09);
+}
+
+/**************************************************************************/
+
 static bool fbin_pass_end(struct a09 *a09,int pass)
 {
   assert(a09 != NULL);
@@ -123,7 +132,7 @@ bool format_bin_init(struct a09 *a09)
   {
     .backend    = BACKEND_BIN,
     .cmdline    = fdefault_cmdline,
-    .pass_start = set_ieee,
+    .pass_start = fbin_pass_start,
     .pass_end   = fbin_pass_end,
     .write      = fdefault_write,
     .opt        = fdefault__opt,

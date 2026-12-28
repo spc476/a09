@@ -190,7 +190,7 @@ static bool fbasic_pass_start(struct a09 *a09,int pass)
   assert(a09->format.backend == BACKEND_BASIC);
   assert((pass == 1) || (pass == 2));
   
-  set_msfp(a09,pass);
+  set_msfp(a09);
   if (pass == 2)
   {
     struct format_basic *basic = a09->format.data;
