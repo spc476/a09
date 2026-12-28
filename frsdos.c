@@ -251,7 +251,42 @@ static bool frsdos_pass_start(struct a09 *a09,int pass)
 }
 
 /**************************************************************************/
-    
+
+static bool frsdos_pass_end(struct a09 *a09,int pass)
+{
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert((pass == 1) || (pass == 2));
+  
+  if (pass == 2)
+  {
+    struct format_rsdos *format = a09->format.data;
+    if (!format->endf)
+    {
+      unsigned char hdr[5];
+      
+      hdr[0] = 0xFF;
+      hdr[1] = 0;
+      hdr[2] = 0;
+      hdr[3] = 0;
+      hdr[4] = 0;
+      
+      if (fwrite(hdr,1,sizeof(hdr),a09->out) != sizeof(hdr))
+      {
+        if (ferror(a09->out))
+          return message(a09,MSG_ERROR,"E0040: failed writing object file");
+        else
+          return message(a09,MSG_ERROR,"E0041: truncated output to object file");
+      }
+    }
+  }
+  
+  return true;
+}
+
+/**************************************************************************/
+
 static bool frsdos__opt(struct a09 *a09,struct opcdata *opd,label *be)
 {
   assert(a09              != NULL);
@@ -519,7 +554,7 @@ bool format_rsdos_init(struct a09 *a09)
     .backend    = BACKEND_RSDOS,
     .cmdline    = frsdos_cmdline,
     .pass_start = frsdos_pass_start,
-    .pass_end   = fdefault_pass,
+    .pass_end   = frsdos_pass_end,
     .write      = fdefault_write,
     .opt        = frsdos__opt,
     .dp         = fdefault,
