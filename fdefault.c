@@ -67,6 +67,7 @@ bool fdefault_write(
   assert(opd       != NULL);
   assert(opd->pass == 2);
   assert(buffer    != NULL);
+  (void)opd;
   (void)instruction;
   
   a09->totalbytes += len;

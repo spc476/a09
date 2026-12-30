@@ -214,6 +214,7 @@ static bool fbasic_write(struct a09 *a09,struct opcdata *opd,void const *buffer,
   assert(opd                 != NULL);
   assert(opd->pass           == 2);
   assert(buffer              != NULL);
+  (void)opd;
   (void)instruction;
   
   struct format_basic *basic = a09->format.data;

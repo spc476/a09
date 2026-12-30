@@ -2212,6 +2212,7 @@ static bool pseudo_dephase(struct a09 *a09,struct opcdata *opd)
   assert(a09 != NULL);
   assert(opd != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
+  (void)opd;
   
   if (a09->phase == 0)
     message(a09,MSG_WARNING,"W0028: DEPHASE missing corresponding PHASE");

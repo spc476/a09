@@ -74,6 +74,7 @@ static bool update_section_size(struct a09 *a09,struct opcdata *opd)
   assert(a09->format.data    != NULL);
   assert(a09->format.backend == BACKEND_RSDOS);
   assert(opd                 != NULL);
+  (void)opd;
   
   struct format_rsdos *format = a09->format.data;
   unsigned char        datasize[2];

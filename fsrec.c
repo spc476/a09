@@ -319,6 +319,7 @@ static bool fsrec_write(struct a09 *a09,struct opcdata *opd,void const *buffer,s
   assert(opd->pass           == 2);
   assert(buffer              != NULL);
   (void)instruction;
+  (void)opd;
   
   return write_data(a09,a09->out,buffer,len);
 }

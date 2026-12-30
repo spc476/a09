@@ -40,6 +40,7 @@ bool labeled(struct a09 *a09,struct opcdata *opd)
   assert(opd       != NULL);
   assert(opd->pass == 2);
   assert(a09       != NULL);
+  (void)opd;
   
   if (a09->lastsym == NULL)
     return false;
