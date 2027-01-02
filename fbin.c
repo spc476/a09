@@ -100,7 +100,8 @@ static bool fbin_rmb(struct a09 *a09,struct opcdata *opd)
 
 static bool fbin_pass_start(struct a09 *a09,int pass)
 {
-  assert(a09 != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.backend == BACKEND_BIN);
   (void)pass;
   return set_ieee(a09);
 }
@@ -109,7 +110,8 @@ static bool fbin_pass_start(struct a09 *a09,int pass)
 
 static bool fbin_pass_end(struct a09 *a09,int pass)
 {
-  assert(a09 != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.backend == BACKEND_BIN);
   assert((pass == 1) || (pass == 2));
   
   if (pass == 2)

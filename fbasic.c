@@ -231,10 +231,11 @@ static bool fbasic_write(struct a09 *a09,struct opcdata *opd,void const *buffer,
 
 static bool fbasic__opt(struct a09 *a09,struct opcdata *opd,label *be)
 {
-  assert(a09              != NULL);
-  assert(a09->format.data != NULL);
-  assert(opd              != NULL);
-  assert(be               != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_BASIC);
+  assert(opd                 != NULL);
+  assert(be                  != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   struct format_basic *basic = a09->format.data;

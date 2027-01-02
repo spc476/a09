@@ -290,10 +290,11 @@ static bool frsdos_pass_end(struct a09 *a09,int pass)
 
 static bool frsdos__opt(struct a09 *a09,struct opcdata *opd,label *be)
 {
-  assert(a09              != NULL);
-  assert(a09->format.data != NULL);
-  assert(opd              != NULL);
-  assert(be               != NULL);
+  assert(a09                 != NULL);
+  assert(a09->format.data    != NULL);
+  assert(a09->format.backend == BACKEND_RSDOS);
+  assert(opd                 != NULL);
+  assert(be                  != NULL);
   assert((opd->pass == 1) || (opd->pass == 2));
   
   struct format_rsdos *format = a09->format.data;
